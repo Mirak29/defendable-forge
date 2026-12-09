@@ -8,16 +8,17 @@ export const MAX_FOLLOW_UPS = 1
 
 const LINES: Record<Lang, { opening: string; closing: string }> = {
   en: {
-    opening:
-      "Hi! Let's go through your pull request together. There's no wrong answer: it's only for you, nobody else sees it. Take your time.",
-    closing: "Thanks for walking me through it. I'm writing your private summary now.",
+    opening: "Let's go through your pull request. There are no wrong answers, and only you will see this.",
+    closing: "Thanks for walking me through it. I'm writing your summary now.",
   },
   fr: {
-    opening:
-      "Salut ! On parcourt ta pull request ensemble. Il n'y a pas de mauvaise réponse : c'est pour toi seul, personne d'autre ne le voit. Prends ton temps.",
-    closing: 'Merci de m’avoir expliqué tout ça. Je prépare ton résumé privé.',
+    opening: 'On parcourt ta pull request ensemble. Il n’y a pas de mauvaise réponse, et personne d’autre que toi ne verra cet échange.',
+    closing: 'Merci pour tes explications. Je rédige ton résumé.',
   },
 }
+
+/** What the interviewer says aloud: its lead-in (welcome, reaction), then the question. */
+export const spoken = (turn: Pick<Turn, 'lead' | 'text'>) => [turn.lead, turn.text].filter(Boolean).join(' ')
 
 type NewSession = {
   id: string
@@ -30,6 +31,11 @@ type NewSession = {
   vocabulary?: string[]
   headCommit?: string | null
   now: number
+}
+
+// An interviewer turn; the lead-in, when there is one, is shown apart from the question.
+function say(text: string, questionId: string | null, at: number, lead = ''): Turn {
+  return lead ? { role: 'ai', lead, text, questionId, at } : { role: 'ai', text, questionId, at }
 }
 
 /** A new session: the opening words, then the first planned question. */
@@ -46,14 +52,12 @@ export function newSession({ id, accountId, repoUuid, prId, lang, plan, vocabula
     status: 'asking',
     current: 0,
     followUps: 0,
-    turns: [{ role: 'ai', text: `${LINES[lang].opening} ${plan[0].question}`, questionId: plan[0].id, at: now }],
+    turns: [say(plan[0].question, plan[0].id, now, LINES[lang].opening)],
     summary: null,
     createdAt: now,
     updatedAt: now,
   }
 }
-
-const say = (text: string, questionId: string | null, at: number): Turn => ({ role: 'ai', text, questionId, at })
 
 /** Records the developer's answer, then applies the interviewer's move. */
 export function applyMove(session: Session, answer: string, move: Move, now: number): Session {
@@ -66,7 +70,7 @@ export function applyMove(session: Session, answer: string, move: Move, now: num
   }
 
   const next = session.current + 1
-  const reaction = move.decision === 'next' && move.reaction ? `${move.reaction} ` : ''
+  const reaction = move.decision === 'next' ? move.reaction.trim() : ''
   const upcoming = session.plan[next]
   if (!upcoming) {
     return {
@@ -74,7 +78,7 @@ export function applyMove(session: Session, answer: string, move: Move, now: num
       status: 'summarizing',
       current: next,
       followUps: 0,
-      turns: [...turns, say(`${reaction}${LINES[session.lang].closing}`, null, now)],
+      turns: [...turns, say(LINES[session.lang].closing, null, now, reaction)],
       updatedAt: now,
     }
   }
@@ -82,7 +86,7 @@ export function applyMove(session: Session, answer: string, move: Move, now: num
     ...session,
     current: next,
     followUps: 0,
-    turns: [...turns, say(`${reaction}${upcoming.question}`, upcoming.id, now)],
+    turns: [...turns, say(upcoming.question, upcoming.id, now, reaction)],
     updatedAt: now,
   }
 }

@@ -20,6 +20,7 @@ const pr = JSON.stringify({
   description: 'Makes the webhook robust.',
   source: { commit: { hash: 'abc123' } },
   destination: { commit: { hash: 'def456' } },
+  links: { html: { href: 'https://bitbucket.org/ws/repo/pull-requests/1' } },
 })
 
 test('gathers title, description, commits, diff and the repository rules', async () => {
@@ -40,6 +41,7 @@ test('gathers title, description, commits, diff and the repository rules', async
   assert.equal(context.title, 'Add retries')
   assert.equal(context.description, 'Makes the webhook robust.')
   assert.equal(context.headCommit, 'abc123')
+  assert.equal(context.url, 'https://bitbucket.org/ws/repo/pull-requests/1')
   assert.deepEqual(context.commits, ['feat: retry', 'fix: typo'])
   assert.equal(context.diff, 'diff --git a/x b/x')
   assert.deepEqual(context.docs, [

@@ -1,13 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { planMessages, moveMessages, summaryMessages, TOOLS, type ChatMessage } from './prompts'
-import { newSession } from './session'
+import { newSession, applyMove } from './session'
 import type { PlanQuestion, PrContext } from './types'
 
 const context: PrContext = {
   title: 'Add retries',
   description: 'Handles duplicates safely.',
   headCommit: null,
+  url: null,
   commits: ['feat: retry\n\nlong body'],
   docs: [{ path: 'CONTRIBUTING.md', text: 'Webhooks answer within 5 seconds.' }],
   diff: 'diff --git a/w.ts b/w.ts\n+++ b/w.ts\n@@ -0,0 +1 @@\n+retry()\n',
@@ -45,4 +46,12 @@ test('every tool is a function with required fields', () => {
     assert.equal(tool.type, 'function')
     assert.ok(tool.function.parameters.required.length > 0)
   }
+})
+
+test('the transcript keeps what the interviewer said before each question, so reactions can vary', () => {
+  const question = (t: string, i: number): PlanQuestion => ({ id: `q${i + 1}`, topic: t, file: 'w.ts', line: 1, question: `${t}?` })
+  const plan: [PlanQuestion, ...PlanQuestion[]] = [question('a', 0), question('b', 1), question('c', 2)]
+  const opened = newSession({ id: 's', accountId: 'x', repoUuid: 'r', prId: 1, lang: 'en', plan, now: 0 })
+  const session = applyMove(opened, 'yes', { decision: 'next', reaction: 'Got it.' }, 1)
+  assert.match(contentOf(moveMessages(session, context, 'no'), 1), /^Interviewer \[q2\]: Got it\. b\?$/m)
 })

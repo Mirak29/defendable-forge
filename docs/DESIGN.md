@@ -1,71 +1,71 @@
 # Intégration visuelle : le panneau Defendable selon l'Atlassian Design System
 
-Étudié le 2026-12-09. Sources : atlassian.design (foundations, content, accessibility), docs Forge (theming, Custom UI), et l'API réelle des paquets Atlaskit installés (`@atlaskit/*`, versions de décembre 2026). Les pages composants d'atlassian.design sont rendues en JavaScript : leurs variantes ont été lues dans les types des paquets.
+Étudié puis appliqué le 2026-12-09. Sources : atlassian.design (foundations, content, accessibility), docs Forge (theming, Custom UI), l'API réelle des paquets Atlaskit installés, et des mesures faites sur le panneau dans Bitbucket. Chaque état du panneau se revoit dans la galerie locale (section 6).
 
 ## 1. Le choix technique
 | Option | Rendu | Voix (micro, reconnaissance) | Verdict |
 |---|---|---|---|
 | UI Kit (`@forge/react`, rendu natif) | Natif, parfait | ❌ pas d'accès aux API du navigateur | Impossible pour le cœur vocal |
-| Custom UI en HTML/CSS maison (actuel) | Approximatif | ✅ | À remplacer |
+| Custom UI en HTML/CSS maison | Approximatif | ✅ | Abandonné |
 | **Custom UI + React + Atlaskit** | **Les vrais composants de Bitbucket** | ✅ | **Retenu** |
 
-- Paquets : `react@19`, `react-dom@19`, `@atlaskit/tokens`, `@atlaskit/css-reset`, `@atlaskit/button`, `@atlaskit/section-message`, `@atlaskit/lozenge`, `@atlaskit/spinner`, `@atlaskit/textarea`, `@atlaskit/heading`, `@atlaskit/primitives`, `@atlaskit/select`, `@atlaskit/code`, `@atlaskit/icon` (tous compatibles React 18/19).
-- Atlaskit injecte ses styles à l'exécution (Compiled et Emotion) : le manifest doit autoriser `permissions.content.styles: ['unsafe-inline']`. Ce n'est pas de l'egress : l'éligibilité Runs on Atlassian est conservée (à vérifier avec `forge eligibility`).
-- `view.theme.enable()` **avant** le premier rendu : Forge pose `data-color-mode` (light/dark) et les variables `--ds-*` de Bitbucket. Aucune couleur en dur, uniquement des tokens : le mode sombre suit tout seul.
-- **Police** : les tokens demandent `"Atlassian Sans", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", …`. L'iframe ne reçoit pas les polices de Bitbucket : sans fichier de police embarqué, elle retombe sur la police système (Segoe UI sous Windows, San Francisco sur Mac). C'est le seul écart possible avec Bitbucket ; l'embarquer n'est envisageable que si la licence d'Atlassian Sans le permet (à vérifier, non tranché).
+- Paquets : `react@18` (les paquets Atlaskit exigent React 18 au plus), `@atlaskit/tokens`, `css-reset`, `primitives`, `button`, `form`, `radio`, `textarea`, `section-message`, `lozenge`, `spinner`, `heading`, `link`, `icon`.
+- Atlaskit injecte ses styles à l'exécution : le manifest autorise `permissions.content.styles: ['unsafe-inline']`. Ce n'est pas de l'egress : l'app reste éligible Runs on Atlassian.
+- `view.theme.enable()` **avant** le premier rendu : Forge pose `data-color-mode` et les variables `--ds-*` de Bitbucket. Aucune couleur en dur, uniquement des tokens : le mode sombre suit tout seul.
+- **Police** : les tokens demandent « Atlassian Sans », que l'iframe ne reçoit pas (elle retombait sur Segoe UI). Atlassian Sans est dérivée d'Inter : le panneau embarque Inter (licence SIL OFL, `static/fonts/`, 133 Ko) sous le nom de famille « Atlassian Sans ». Les tokens la trouvent sans aucun appel externe, donc sans perdre Runs on Atlassian.
 
 ## 2. Fondations à respecter
-- **Couleurs** : `color.text` (corps), `color.text.subtle` / `color.text.subtlest` (secondaire), `color.link`, `color.border`, `color.background.neutral` (fond discret), `color.background.{success|warning|danger|information|discovery}[.subtler|.bold]`, `elevation.surface` / `.sunken` / `.raised` (+ `elevation.shadow.raised`). Choisir un token pour son **sens**, jamais pour sa teinte. Aucune information portée par la couleur seule.
-- **Espacement** (base 8 px) : `space.050` 4 · `space.100` 8 · `space.150` 12 · `space.200` 16 · `space.300` 24. Rien en px brut.
-- **Typographie** : `font.body` 14/20 (défaut), `font.body.small` 12/16 (avec parcimonie), `font.body.large` 16/24, `font.heading.xsmall` 14/20 gras, `font.heading.small` 16/20 gras, `font.code` 12/20.
-- **Rayons** : `radius.small` 4 (lozenges), `radius.medium` 6 (boutons, champs), `radius.large` 8 (cartes, conteneurs).
-- **Mouvement** : interactions 50–150 ms, transitions 150–400 ms, rien sous `prefers-reduced-motion`. Pas d'animation décorative (le point rouge qui pulse disparaît).
-- **Accessibilité** : contraste 4,5:1 (texte) ; sémantique HTML ; clavier ; états annoncés (`aria-live="polite"`) ; jamais la couleur seule (chaque statut a un libellé).
+- **Couleurs** : `color.text` (corps), `color.text.subtle` / `color.text.subtlest` (secondaire), `color.link`, `color.border`, `color.icon.discovery` (marque IA). Choisir un token pour son **sens**, jamais pour sa teinte. Aucune information portée par la couleur seule : chaque statut a un libellé.
+- **Espacement** (base 8 px) : `space.050` 4 · `space.100` 8 · `space.150` 12 · `space.200` 16. Rien en px brut.
+- **Typographie** : `font.body` 14/20 (défaut), `font.body.small` 12/16 (avec parcimonie), `font.body.large` 16/24 (la question), `font.heading.xsmall` 14/20.
+- **Rayons** : `radius.large` 8 pour les cartes du résumé ; les composants gardent les leurs.
+- **Alignement** : mesuré dans Bitbucket, le contenu du panneau commence 8 px sous le titre « Defendable », aligné à gauche sur le texte de la description. Le panneau n'a donc ni marge gauche ni cadre ; seulement 4 px en bas pour ne pas couper l'anneau de focus.
+- **Accessibilité** : contraste 4,5:1 ; sémantique HTML (`fieldset`, `label`, `ul`) ; tout au clavier (Ctrl/⌘+Entrée envoie) ; ce qui change est annoncé (`aria-live="polite"`, `role="status"`).
 
 ## 3. Règles de rédaction (Atlassian content design)
-- Sentence case partout. Pas de point dans les titres ni les boutons. Pas de point d'exclamation. Pas de « please », « sorry », « OK », « Success ».
-- Boutons : verbe à l'impératif, 1 à 2 mots, sans article.
-- Titres de message : 3 à 4 mots. Corps : 1 à 2 phrases (cause, prochaine étape).
+- Sentence case partout. Pas de point d'exclamation, ni à l'écran ni dans ce que la voix lit. Pas de « please », « sorry », « OK », « Success ».
+- Boutons : verbe à l'impératif, 1 à 2 mots, sans article : Start, Send, Pause, Resume, Repeat, Start over, Try again.
+- Messages d'erreur : titre de 3 à 4 mots ; corps en 1 à 2 phrases, ce qui s'est passé puis quoi faire.
 - Ton pratique : la personne est en pleine revue de code, pas de clin d'œil.
 - Chiffres : « Question 2 of 4 », jamais « 2/4 ».
-
-| Actuel | Proposé | Règle |
-|---|---|---|
-| Start the conversation | **Start** (ou « Explain changes ») | 1–2 mots, pas d'article |
-| Send now | **Send** | pas de mot de remplissage |
-| Repeat the question | **Repeat** | 1–2 mots |
-| Resume listening | **Resume** | 1–2 mots |
-| Worth a second look | **Review** | statut court, sans tournure |
-| Your private summary | **Your summary** + « Only you can see this summary. » | titre court, la confidentialité va dans le corps |
-| Listening — pause for a moment when you are done | Lozenge **Listening** + aide « Pause briefly when you're done » | statut = lozenge, aide = texte discret |
-| « Hi! Let's go… » (accueil lu et affiché) | « Hi. Let's go through your pull request together… » | pas d'exclamation |
+- Tout le panneau parle la langue de la conversation, sinon celle de Bitbucket (`locale`). En français : tutoiement, espace insécable avant `? : ! ;`, guillemets « » autour des mots de la personne.
 
 ## 4. Composant par élément
-Le panneau n'ajoute **ni titre ni cadre** : Bitbucket affiche déjà « Defendable » en tête du panneau dépliable. Le contenu commence directement, sur la surface courante.
+Le panneau n'ajoute **ni titre ni cadre** : Bitbucket affiche déjà « Defendable » en tête du panneau dépliable.
 
 | Élément | Composant Atlaskit | Réglage |
 |---|---|---|
-| Texte d'accueil | `Text` (primitives) | `font.body`, `color.text` |
-| Note de confidentialité | `Text` | `size="small"`, `color.text.subtlest` |
-| Langue | `Select` | `spacing="compact"`, libellé visible « Language » |
-| Démarrer | `Button` | `appearance="primary"` |
-| Progression | `Text` | `size="small"`, `color.text.subtlest`, « Question 2 of 4 » |
-| Question de l'IA | `Box` | fond `color.background.neutral`, `radius.large`, padding `space.200`, `font.body.large` ; icône IA discrète |
-| État de la voix | `Lozenge` | Speaking `appearance="new"` · Listening `appearance="inprogress"` · Paused `appearance="default"` · Thinking : `Spinner size="small"` + texte |
-| Réponse | `TextArea` | `resize="smart"`, `Label` « Your answer », aide « You can edit before sending » |
-| Actions | `ButtonGroup` | Send `primary` · Pause/Resume `default` · Repeat `subtle` |
-| Historique | `details` stylé ou `Button subtle` « Show conversation » | texte `font.body` |
-| Erreur micro | `SectionMessage` | `appearance="warning"`, titre « Microphone unavailable », corps « Type your answer instead, or allow the microphone in your browser settings. » |
-| Erreur serveur | `SectionMessage` | `appearance="error"`, titre court, corps : ce qui s'est passé + « Try again » |
-| Chargement | `Spinner size="small"` + `Text` subtle | « Reading your pull request… » |
-| Titre du résumé | `Heading` | `size="xsmall"` « Your summary » |
-| Point du résumé | `Box` | `border color.border`, `radius.large`, padding `space.150` |
-| Statut d'un point | `Lozenge` | Clear `appearance="success"` · Review `appearance="moved"` (warning) · Not discussed `appearance="default"` |
-| Emplacement | `Code` (inline) | `src/payments/webhook.ts:20` |
-| Citation | `Box` en `blockquote` | bordure gauche `color.border`, texte `color.text.subtle` |
-| Recommencer | `Button` | `appearance="subtle"` « Start again » |
+| Chargement du panneau | `Spinner` | `size="small"`, libellé accessible « Loading » |
+| Texte d'accueil | `Text` | `font.body` |
+| Langue | `Fieldset` + `Radio` en ligne | légende « Language » ; pas de `Select`, dont le menu était coupé par l'iframe |
+| Démarrer | `Button` | `primary`, icône micro si la voix est disponible |
+| Attente longue | `Spinner` + `Text` | « Reading your pull request… » / « Writing your summary… » + « This can take up to 30 seconds. » |
+| Confidentialité | `Text` | `small`, `color.text.subtlest` |
+| Progression | icône IA + `Text` | `small`, `color.text.subtle`, « Question 2 of 4 » |
+| État de la voix | `Lozenge` à droite de la progression | Speaking `new` · Listening `inprogress` · Paused `default` · Thinking : `Spinner xsmall` + texte. Toujours sur la même ligne : rien ne saute |
+| Question | `Text` | la réaction ou l'accueil en `color.text.subtle`, puis la question en `large` |
+| Réponse | `Label` + `TextArea` + `HelperMessage` | `resize="smart"`, 3 lignes, 240 px au plus ; l'aide dit ce que fait le panneau et ce que la personne peut faire |
+| Actions | `ButtonGroup` | Send · Pause ou Resume · Repeat (`subtle`) ; **un seul bouton primaire** : Resume quand rien n'est écrit et que le micro est coupé, Send sinon. Start over (`subtle`) à droite |
+| Confirmation | `Text` + `ButtonGroup` en ligne | « Start over? Your answers so far will be deleted. » [Start over `danger`] [Cancel, focus] |
+| Problème micro | `SectionMessage` `warning` | un message par cause (bloqué, absent, réseau, langue, autre), chacun dit quoi faire |
+| Problème serveur | `SectionMessage` | `error` pour l'imprévu, `warning` sinon ; action Try again, ou Start over si la conversation a expiré |
+| Titre du résumé | icône IA + `Heading` | `xsmall` en `h3`, puis « Only you can see this. AI wrote it from your answers, so check it. » |
+| Points du résumé | `ul` de cartes | bordure `color.border`, `radius.large` ; triés Revisit, Not discussed, Clear |
+| Statut d'un point | `Lozenge` | Revisit `moved` · Not discussed `default` · Clear `success` |
+| Emplacement | `Link` | ouvre la ligne exacte du diff (`<pr>/diff#L<fichier>T<ligne>`) via `router.navigate` |
+| Citation | `Text` avec bordure gauche | `color.text.subtle`, guillemets de la langue |
 
-## 5. Points ouverts
-- Police Atlassian Sans dans l'iframe (licence à vérifier) ; sinon police système, comme les autres apps Custom UI.
-- Poids du bundle avec React et Atlaskit : à mesurer (objectif < 1 Mo, quota de 75 Mo par semaine largement respecté).
-- `content.styles: unsafe-inline` : version majeure (une approbation de plus sur notre workspace ; sans effet pour une première installation chez les juges).
+## 5. Comportements revus
+- Le micro est demandé au clic sur Start, pas au milieu de la première question.
+- Une conversation reprise revient en pause : le navigateur exige un clic avant de parler ou d'écouter.
+- Reprendre la voix garde ce qui a déjà été dit ou tapé ; taper coupe la voix, rien ne part sans Send.
+- Repeat relit la question seule, sans l'accueil ni la réaction.
+- Après 20 s de silence, l'aide rassure et dit comment passer à la suite.
+- Le résumé est demandé une seule fois par conversation, puis seulement sur Try again.
+- Ces règles vivent dans `static/interview.ts`, testées sans navigateur (`src/interview.test.ts`).
+
+## 6. Revoir le design
+`node dev/serve-gallery.mjs` (dans `app/`) puis http://localhost:5199/dev/gallery.html : tous les états du panneau dans une réplique de la section Bitbucket, avec `?theme=dark`, `?lang=fr` et `?state=<n>` pour isoler un état.
+
+## 7. Points ouverts
+- Poids du bundle : 1,1 Mo de JavaScript minifié, 70 Ko de CSS, 133 Ko de police. Au-dessus de l'objectif de 1 Mo, sans effet sur le quota.

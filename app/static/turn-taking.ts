@@ -22,6 +22,9 @@ export type Pause = {
   waitingSince?: number | null
 }
 
+/** An answer taken up again after a pause: the new words follow those already there. */
+export const joinAnswer = (before: string, after: string) => `${before.trim()} ${after.trim()}`.trim()
+
 /** 'check' (ask the model), 'final' (the answer is over) or null (keep listening). */
 export function pauseToCheck({ text, lastSpeechAt, now, waitingSince = null }: Pause): 'check' | 'final' | null {
   if (words(text) < MIN_WORDS) return null

@@ -10,6 +10,8 @@ export type PrContext = {
   title: string
   description: string
   headCommit: string | null
+  /** the pull request's page in Bitbucket */
+  url: string | null
   commits: string[]
   diff: string
   docs: { path: string; text: string }[]
@@ -27,6 +29,8 @@ export type PlanQuestion = {
 
 export type Turn = {
   role: 'ai' | 'dev'
+  /** what the interviewer says before the question: a welcome or a short reaction */
+  lead?: string
   text: string
   questionId: string | null
   at: number
@@ -58,6 +62,8 @@ export type Session = {
   repoUuid: string
   prId: number
   headCommit: string | null
+  /** the pull request's page, to link the summary to the diff */
+  prUrl?: string | null
   lang: Lang
   plan: PlanQuestion[]
   /** spoken words of the code: they bias the speech recognition and help correct it */
@@ -82,15 +88,29 @@ export type SessionView = {
   id: string
   status: Session['status']
   lang: Lang
-  turns: { role: Turn['role']; text: string }[]
+  turns: Pick<Turn, 'role' | 'lead' | 'text'>[]
   asked: number
   total: number
   summary: Summary | null
   vocabulary: string[]
+  prUrl: string | null
+}
+
+/**
+ * Why a request failed, as the panel explains it in the session's language.
+ * "unexpected" covers everything the person cannot act on.
+ */
+export type ProblemCode = 'no_changes' | 'not_in_pr' | 'session_lost' | 'unexpected'
+
+/** A failure the person can understand and act on. */
+export class Problem extends Error {
+  constructor(readonly code: ProblemCode) {
+    super(code)
+  }
 }
 
 /** What every resolver answers the panel. */
-export type Reply = { session?: SessionView | null; error?: string; wait?: true; ready?: true; stale?: true }
+export type Reply = { session?: SessionView | null; problem?: ProblemCode; wait?: true; ready?: true; stale?: true }
 
 /** Where a request comes from, read from the trusted resolver context. */
 export type Where = { accountId: string; workspaceId: string; repoUuid: string; prId: number }

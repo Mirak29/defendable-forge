@@ -12,14 +12,15 @@
   },
   "dependencies": {
     "@atlaskit/button": "^25.8.6",
-    "@atlaskit/code": "^20.1.0",
     "@atlaskit/css-reset": "^8.4.10",
+    "@atlaskit/form": "^18.3.6",
     "@atlaskit/heading": "^8.0.1",
     "@atlaskit/icon": "^38.3.0",
+    "@atlaskit/link": "^5.1.8",
     "@atlaskit/lozenge": "^17.0.12",
     "@atlaskit/primitives": "^23.0.0",
+    "@atlaskit/radio": "^10.2.7",
     "@atlaskit/section-message": "^10.3.1",
-    "@atlaskit/select": "^23.3.6",
     "@atlaskit/spinner": "^20.4.5",
     "@atlaskit/textarea": "^11.0.1",
     "@atlaskit/tokens": "^20.15.0",
@@ -32,6 +33,7 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@fontsource-variable/inter": "^5.3.1",
     "@types/node": "^26.6.11",
     "@types/react": "^18.3.32",
     "@types/react-dom": "^18.3.7",

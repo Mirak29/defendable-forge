@@ -12,7 +12,7 @@ import { toolArguments, checkPlan, checkMove, checkSummary, checkHeard } from '.
 import { vocabularyOf } from './vocabulary'
 import { newSession, applyMove } from './session'
 import { sessionKey, contextKey } from './store'
-import type { Lang, PrContext, Reply, Session, SessionView, Where } from './types'
+import { Problem, type Lang, type PrContext, type Reply, type Session, type SessionView, type Where } from './types'
 
 const MAX_ANSWER_CHARS = 4000
 const LANGS: readonly Lang[] = ['en', 'fr']
@@ -44,7 +44,7 @@ function whereFrom(context: unknown): Where {
     typeof where.repoUuid !== 'string' ||
     typeof where.prId !== 'number'
   ) {
-    throw new Error('Open Defendable from a pull request, signed in.')
+    throw new Problem('not_in_pr')
   }
   return where as Where
 }
@@ -76,31 +76,33 @@ function view(session: Session | undefined | null): SessionView | null {
     id: session.id,
     status: session.status,
     lang: session.lang,
-    turns: session.turns.map(({ role, text }) => ({ role, text })),
+    turns: session.turns.map(({ role, lead, text }) => (lead ? { role, lead, text } : { role, text })),
     asked: Math.min(session.current + 1, session.plan.length),
     total: session.plan.length,
     summary: session.summary,
     vocabulary: session.vocabulary ?? [],
+    prUrl: session.prUrl ?? null,
   }
 }
 
-// Runs a resolver and turns any failure into { error } for the panel.
+// Runs a resolver and turns any failure into a problem the panel explains.
+// Only known problems are named; the details of the others stay in the logs.
 const safely =
   (fn: (req: Request) => Promise<Reply>) =>
   async (req: Request): Promise<Reply> => {
     try {
       return await fn(req)
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      console.error('resolver failed:', message)
-      return { error: message }
+      if (error instanceof Problem) return { problem: error.code }
+      console.error('resolver failed:', error instanceof Error ? error.message : String(error))
+      return { problem: 'unexpected' }
     }
   }
 
 const loadSession = (where: Where) => kvs.get<Session>(sessionKey(where))
 const loadContext = async (where: Where) => {
   const pr = await kvs.get<PrContext>(contextKey(where))
-  if (!pr) throw new Error('The pull request context is missing: start again.')
+  if (!pr) throw new Problem('session_lost')
   return pr
 }
 const answerOf = (payload: Payload) => String(payload?.text ?? '').trim().slice(0, MAX_ANSWER_CHARS)
@@ -117,10 +119,10 @@ resolver.define(
     const where = whereFrom(context)
     const lang = LANGS.find((l) => l === payload?.lang) ?? 'en'
     const pr = await gatherContext(bitbucketGet, where)
-    if (!pr.diff.trim()) return { error: 'This pull request has no changes to talk about.' }
+    if (!pr.diff.trim()) return { problem: 'no_changes' }
     const raw = await askTool(MODELS.plan, planMessages(pr, lang), TOOLS.plan, 4000)
     const plan = checkPlan(raw, changedFiles(pr.diff))
-    const session = newSession({
+    const created = newSession({
       id: `${Date.now()}`,
       accountId: where.accountId,
       repoUuid: where.repoUuid,
@@ -131,6 +133,7 @@ resolver.define(
       headCommit: pr.headCommit,
       now: Date.now(),
     })
+    const session: Session = { ...created, prUrl: pr.url }
     await kvs.set(contextKey(where), pr)
     await kvs.set(sessionKey(where), session)
     return { session: view(session) }
@@ -150,7 +153,7 @@ resolver.define(
     if (!session || session.status !== 'asking') return { session: view(session) }
     if (payload?.turns !== session.turns.length) return { session: view(session) }
     const answer = answerOf(payload)
-    if (!answer) return { error: 'Say or type an answer first.' }
+    if (!answer) return { problem: 'unexpected' }
     const final = payload?.final === true
     const pr = await loadContext(where)
     const raw = await askTool(MODELS.move, moveMessages(session, pr, answer, { final }), TOOLS.move, 1000)

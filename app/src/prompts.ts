@@ -2,6 +2,7 @@
 // move after each answer, write the private summary. Each returns its result
 // through one forced tool call, checked by llm-output.js.
 import { numberDiff } from './diff'
+import { spoken } from './session'
 import type { Lang, PrContext, Session } from './types'
 
 export type ChatMessage = { role: 'system' | 'user'; content: string }
@@ -162,7 +163,7 @@ export const TOOLS = {
 }
 
 const transcript = (session: Session) =>
-  session.turns.map((t) => `${t.role === 'ai' ? 'Interviewer' : 'Developer'} [${t.questionId ?? '-'}]: ${t.text}`).join('\n')
+  session.turns.map((t) => `${t.role === 'ai' ? 'Interviewer' : 'Developer'} [${t.questionId ?? '-'}]: ${spoken(t)}`).join('\n')
 
 /** Messages asking for the next move after the developer's latest answer. */
 export function moveMessages(session: Session, context: PrContext, answer: string, { final = false } = {}): ChatMessage[] {

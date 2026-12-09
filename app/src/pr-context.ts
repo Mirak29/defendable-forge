@@ -17,11 +17,22 @@ type PullRequest = {
   description?: string
   source?: { commit?: { hash?: string } }
   destination?: { commit?: { hash?: string } }
+  links?: { html?: { href?: string } }
 }
 type Listing<T> = { values?: T[] }
 
 const enc = encodeURIComponent
 const encPath = (path: string) => path.split('/').map(enc).join('/')
+
+const values = <T>(listing: Listing<T> | null) => listing?.values ?? []
+
+/** What the pull request says about itself; Bitbucket may leave any of it out. */
+const about = (pr: PullRequest) => ({
+  title: pr.title ?? '',
+  description: pr.description ?? '',
+  headCommit: pr.source?.commit?.hash ?? null,
+  url: pr.links?.html?.href ?? null,
+})
 
 async function json<T>(get: Get, path: string): Promise<T | null> {
   const res = await get(path)
@@ -48,17 +59,15 @@ export async function gatherContext(
     json<Listing<{ message: string }>>(get, `${base}/pullrequests/${enc(prId)}/commits?pagelen=20`),
     json<Listing<{ type: string; path: string }>>(get, `${base}/src/${ref}/docs/?max_depth=3&pagelen=50`),
   ])
-  const folderDocs = (folder?.values ?? [])
+  const folderDocs = values(folder)
     .filter((v) => v.type === 'commit_file' && v.path.endsWith('.md'))
     .slice(0, MAX_DOCS_IN_FOLDER)
     .map((v) => v.path)
   const docs = await Promise.all([...ROOT_DOCS, ...folderDocs].map((path) => doc(get, base, ref, path)))
 
   return {
-    title: pr.title ?? '',
-    description: pr.description ?? '',
-    headCommit: pr.source?.commit?.hash ?? null,
-    commits: (commits?.values ?? []).map((c) => c.message.trim()),
+    ...about(pr),
+    commits: values(commits).map((c) => c.message.trim()),
     diff: diffRes.status === 200 ? diffRes.text.slice(0, MAX_DIFF_CHARS) : '',
     docs: docs.filter((d): d is { path: string; text: string } => d !== null),
   }

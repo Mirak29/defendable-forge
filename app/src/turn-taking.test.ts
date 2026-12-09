@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { pauseToCheck, PAUSE_MS, HESITATION_PAUSE_MS, MAX_WAIT_MS, MIN_WORDS } from '../static/turn-taking'
+import { pauseToCheck, joinAnswer, PAUSE_MS, HESITATION_PAUSE_MS, MAX_WAIT_MS, MIN_WORDS } from '../static/turn-taking'
 
 const at = (text: string, silentFor: number, waitedFor = 0) => pauseToCheck({ text, lastSpeechAt: 0, now: silentFor, waitingSince: waitedFor ? -waitedFor + silentFor : null })
 
@@ -26,4 +26,10 @@ test('after the model said "still thinking", a long silence ends the answer anyw
   const waiting = { text: 'it retries because', lastSpeechAt: 0, now: MAX_WAIT_MS, waitingSince: 0 }
   assert.equal(pauseToCheck(waiting), 'final')
   assert.equal(pauseToCheck({ ...waiting, now: MAX_WAIT_MS - 1 }), null)
+})
+
+test('an answer resumed after a pause continues the words already there', () => {
+  assert.equal(joinAnswer('so the retry', 'stops after five'), 'so the retry stops after five')
+  assert.equal(joinAnswer('', 'stops'), 'stops')
+  assert.equal(joinAnswer('typed text ', ''), 'typed text')
 })
