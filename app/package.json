@@ -2,7 +2,6 @@
   "name": "defendable",
   "version": "0.1.0",
   "description": "Explain your pull request before you merge it: a private voice check, inside Bitbucket.",
-  "type": "module",
   "main": "index.js",
   "license": "MIT",
   "private": true,

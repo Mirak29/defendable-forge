@@ -22,7 +22,7 @@ async function askOneQuestion(diff) {
   try {
     const res = await chat({
       model: 'claude-haiku-5-5',
-      max_completion_tokens: 200,
+      max_completion_tokens: 1000,
       messages: [
         {
           role: 'system',
@@ -32,9 +32,11 @@ async function askOneQuestion(diff) {
         { role: 'user', content: diff.slice(0, 20000) },
       ],
     })
+    const choice = res.choices?.[0]
     return {
       ms: Date.now() - started,
-      question: res.choices?.[0]?.message?.content,
+      finishReason: choice?.finish_reason,
+      message: choice?.message,
       usage: res.usage,
     }
   } catch (error) {

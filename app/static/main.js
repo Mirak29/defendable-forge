@@ -48,10 +48,19 @@ on('stt-fr', () => localSpeech('fr-FR'))
 on('stt-en', () => localSpeech('en-US'))
 
 // 4. Speech synthesis with local voices only.
+// Chrome fills the voice list asynchronously: wait for it, at most 3 s.
+const loadVoices = () =>
+  new Promise((resolve) => {
+    const now = speechSynthesis.getVoices()
+    if (now.length) return resolve(now)
+    speechSynthesis.addEventListener('voiceschanged', () => resolve(speechSynthesis.getVoices()), { once: true })
+    setTimeout(() => resolve(speechSynthesis.getVoices()), 3000)
+  })
+
 on('tts', async () => {
-  const voices = speechSynthesis.getVoices()
+  const voices = await loadVoices()
   const local = voices.filter((v) => v.localService)
-  log('voices', local.map((v) => `${v.name} (${v.lang})`).join('\n') || 'no local voice listed yet, click again')
+  log('voices', `${voices.length} in total, ${local.length} local:\n` + local.map((v) => `${v.name} (${v.lang})`).join('\n'))
   const voice = local.find((v) => v.lang.startsWith('en')) || local[0]
   if (!voice) return
   const utterance = new SpeechSynthesisUtterance('Why does the retry run inside the webhook handler?')
