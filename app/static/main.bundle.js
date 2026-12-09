@@ -6148,43 +6148,62 @@ var voices = [];
 var loadVoices = () => voices = speechSynthesis.getVoices();
 loadVoices();
 speechSynthesis.addEventListener?.("voiceschanged", loadVoices);
+function pickVoice(lang, available = voices) {
+  const code = SPEECH_LANG[lang] ?? "en-US";
+  const ofLang = available.filter((v) => v.lang.replace("_", "-").startsWith(code.slice(0, 2)));
+  const exact = (v) => v.lang.replace("_", "-") === code;
+  return ofLang.find((v) => /natural/i.test(v.name) && exact(v)) ?? ofLang.find((v) => /natural|online/i.test(v.name)) ?? ofLang.find((v) => /google/i.test(v.name) && exact(v)) ?? ofLang.find((v) => /google/i.test(v.name)) ?? ofLang.find(exact) ?? ofLang[0] ?? null;
+}
+var queue = [];
+function splitSentences(text) {
+  return String(text).match(/[^.!?…]+[.!?…]*\s*/g)?.map((s) => s.trim()).filter(Boolean) ?? [];
+}
 function speak(text, lang) {
   speechSynthesis.cancel();
-  const code = SPEECH_LANG[lang] ?? "en-US";
-  const voice = voices.find((v) => v.localService && v.lang === code) ?? voices.find((v) => v.lang.startsWith(code.slice(0, 2)));
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = code;
-  if (voice) utterance.voice = voice;
-  speechSynthesis.speak(utterance);
+  const voice = pickVoice(lang);
+  queue = splitSentences(text).map((sentence) => {
+    const utterance = new SpeechSynthesisUtterance(sentence);
+    utterance.lang = SPEECH_LANG[lang] ?? "en-US";
+    if (voice) utterance.voice = voice;
+    return utterance;
+  });
+  queue.forEach((u) => speechSynthesis.speak(u));
 }
-var stopSpeaking = () => speechSynthesis.cancel();
+var stopSpeaking = () => {
+  speechSynthesis.cancel();
+  queue = [];
+};
 function listen(lang, onText, onError) {
-  const rec = new Recognition();
-  rec.lang = SPEECH_LANG[lang] ?? "en-US";
-  rec.continuous = true;
-  rec.interimResults = true;
   let finished = "";
   let active = true;
-  rec.onresult = (event) => {
-    let interim = "";
-    for (let i = event.resultIndex; i < event.results.length; i++) {
-      const piece = event.results[i][0].transcript;
-      if (event.results[i].isFinal) finished = `${finished} ${piece}`.trim();
-      else interim += piece;
-    }
-    onText(`${finished} ${interim}`.trim());
+  let rec = null;
+  const startPhrase = () => {
+    rec = new Recognition();
+    rec.lang = SPEECH_LANG[lang] ?? "en-US";
+    rec.continuous = false;
+    rec.interimResults = true;
+    rec.onresult = (event) => {
+      let interim = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const piece = event.results[i][0].transcript;
+        if (event.results[i].isFinal) finished = `${finished} ${piece}`.trim();
+        else interim += piece;
+      }
+      onText(`${finished} ${interim}`.trim());
+    };
+    rec.onerror = (event) => {
+      if (event.error === "no-speech" || event.error === "aborted") return;
+      active = false;
+      onError(event.error);
+    };
+    rec.onend = () => active && startPhrase();
+    rec.start();
   };
-  rec.onerror = (event) => {
-    if (event.error === "no-speech" || event.error === "aborted") return;
-    active = false;
-    onError(event.error);
-  };
-  rec.onend = () => active && rec.start();
-  rec.start();
+  startPhrase();
   return {
     stop() {
       active = false;
-      rec.stop();
+      rec?.stop();
     }
   };
 }
