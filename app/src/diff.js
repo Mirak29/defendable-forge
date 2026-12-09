@@ -1,0 +1,53 @@
+// Reading a unified diff: which files changed, and which lines of the new
+// file each change touches. Line numbers are those of the new file, so a
+// question or a summary can point at "file, line" in the pull request.
+
+const HUNK = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/
+
+function* walk(diff) {
+  let file = null
+  let line = 0
+  for (const raw of diff.split('\n')) {
+    if (raw.startsWith('diff --git ')) {
+      file = null
+      continue
+    }
+    if (raw.startsWith('+++ ')) {
+      const path = raw.slice(4).trim()
+      file = path === '/dev/null' ? null : path.replace(/^b\//, '')
+      yield { kind: 'file', file }
+      continue
+    }
+    if (raw.startsWith('--- ') || raw.startsWith('index ') || !file) continue
+    const hunk = raw.match(HUNK)
+    if (hunk) {
+      line = Number(hunk[1])
+      continue
+    }
+    if (raw.startsWith('+')) yield { kind: 'added', file, line: line++, text: raw.slice(1) }
+    else if (raw.startsWith('-')) yield { kind: 'removed', file, text: raw.slice(1) }
+    else if (raw.startsWith(' ')) yield { kind: 'kept', file, line: line++, text: raw.slice(1) }
+  }
+}
+
+/** Each changed file with the new-file line numbers of its added lines. */
+export function changedFiles(diff) {
+  const files = []
+  for (const step of walk(diff)) {
+    if (step.kind === 'file' && step.file) files.push({ file: step.file, lines: [] })
+    if (step.kind === 'added') files.at(-1).lines.push(step.line)
+  }
+  return files
+}
+
+/** The diff rewritten for the model: one heading per file, numbered lines. */
+export function numberDiff(diff) {
+  const out = []
+  for (const step of walk(diff)) {
+    if (step.kind === 'file' && step.file) out.push(`### ${step.file}`)
+    if (step.kind === 'added') out.push(`${step.line} +${step.text}`)
+    if (step.kind === 'kept') out.push(`${step.line}  ${step.text}`)
+    if (step.kind === 'removed') out.push(`- ${step.text}`)
+  }
+  return out.join('\n')
+}

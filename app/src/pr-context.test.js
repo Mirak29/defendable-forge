@@ -1,0 +1,65 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { gatherContext, MAX_DOC_CHARS } from './pr-context.js'
+
+const base = '/2.0/repositories/%7Bws%7D/%7Brepo%7D'
+
+// A fake Bitbucket: answers known paths, 404 for the rest, records the calls.
+function fakeBitbucket(pages) {
+  const calls = []
+  const get = async (path) => {
+    calls.push(path)
+    return path in pages ? { status: 200, text: pages[path] } : { status: 404, text: '' }
+  }
+  return { get, calls }
+}
+
+const pr = JSON.stringify({
+  title: 'Add retries',
+  description: 'Makes the webhook robust.',
+  source: { commit: { hash: 'abc123' } },
+  destination: { commit: { hash: 'def456' } },
+})
+
+test('gathers title, description, commits, diff and the repository rules', async () => {
+  const { get } = fakeBitbucket({
+    [`${base}/pullrequests/1`]: pr,
+    [`${base}/pullrequests/1/diff`]: 'diff --git a/x b/x',
+    [`${base}/pullrequests/1/commits?pagelen=20`]: JSON.stringify({ values: [{ message: 'feat: retry\n' }, { message: 'fix: typo' }] }),
+    [`${base}/src/def456/CONTRIBUTING.md`]: 'Money is in cents.',
+    [`${base}/src/def456/docs/?max_depth=3&pagelen=50`]: JSON.stringify({
+      values: [
+        { type: 'commit_file', path: 'docs/adr/001-money.md' },
+        { type: 'commit_file', path: 'docs/logo.png' },
+      ],
+    }),
+    [`${base}/src/def456/docs/adr/001-money.md`]: 'Use integer cents.',
+  })
+  const context = await gatherContext(get, { workspaceId: '{ws}', repoUuid: '{repo}', prId: 1 })
+  assert.equal(context.title, 'Add retries')
+  assert.equal(context.description, 'Makes the webhook robust.')
+  assert.equal(context.headCommit, 'abc123')
+  assert.deepEqual(context.commits, ['feat: retry', 'fix: typo'])
+  assert.equal(context.diff, 'diff --git a/x b/x')
+  assert.deepEqual(context.docs, [
+    { path: 'CONTRIBUTING.md', text: 'Money is in cents.' },
+    { path: 'docs/adr/001-money.md', text: 'Use integer cents.' },
+  ])
+})
+
+test('a missing document is skipped, a long one is cut', async () => {
+  const { get } = fakeBitbucket({
+    [`${base}/pullrequests/1`]: pr,
+    [`${base}/pullrequests/1/diff`]: '',
+    [`${base}/src/def456/README.md`]: 'x'.repeat(MAX_DOC_CHARS + 50),
+  })
+  const context = await gatherContext(get, { workspaceId: '{ws}', repoUuid: '{repo}', prId: 1 })
+  assert.deepEqual(context.commits, [])
+  assert.equal(context.docs.length, 1)
+  assert.equal(context.docs[0].text.length, MAX_DOC_CHARS)
+})
+
+test('the pull request itself must be readable', async () => {
+  const { get } = fakeBitbucket({})
+  await assert.rejects(gatherContext(get, { workspaceId: '{ws}', repoUuid: '{repo}', prId: 1 }), /pull request: 404/)
+})

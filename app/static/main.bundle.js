@@ -402,20 +402,20 @@ function __importStar(mod) {
 function __importDefault(mod) {
   return mod && mod.__esModule ? mod : { default: mod };
 }
-function __classPrivateFieldGet(receiver, state, kind, f) {
+function __classPrivateFieldGet(receiver, state2, kind, f) {
   if (kind === "a" && !f) throw new TypeError("Private accessor was defined without a getter");
-  if (typeof state === "function" ? receiver !== state || !f : !state.has(receiver)) throw new TypeError("Cannot read private member from an object whose class did not declare it");
-  return kind === "m" ? f : kind === "a" ? f.call(receiver) : f ? f.value : state.get(receiver);
+  if (typeof state2 === "function" ? receiver !== state2 || !f : !state2.has(receiver)) throw new TypeError("Cannot read private member from an object whose class did not declare it");
+  return kind === "m" ? f : kind === "a" ? f.call(receiver) : f ? f.value : state2.get(receiver);
 }
-function __classPrivateFieldSet(receiver, state, value, kind, f) {
+function __classPrivateFieldSet(receiver, state2, value, kind, f) {
   if (kind === "m") throw new TypeError("Private method is not writable");
   if (kind === "a" && !f) throw new TypeError("Private accessor was defined without a setter");
-  if (typeof state === "function" ? receiver !== state || !f : !state.has(receiver)) throw new TypeError("Cannot write private member to an object whose class did not declare it");
-  return kind === "a" ? f.call(receiver, value) : f ? f.value = value : state.set(receiver, value), value;
+  if (typeof state2 === "function" ? receiver !== state2 || !f : !state2.has(receiver)) throw new TypeError("Cannot write private member to an object whose class did not declare it");
+  return kind === "a" ? f.call(receiver, value) : f ? f.value = value : state2.set(receiver, value), value;
 }
-function __classPrivateFieldIn(state, receiver) {
+function __classPrivateFieldIn(state2, receiver) {
   if (receiver === null || typeof receiver !== "object" && typeof receiver !== "function") throw new TypeError("Cannot use 'in' operator on non-object");
-  return typeof state === "function" ? receiver === state : state.has(receiver);
+  return typeof state2 === "function" ? receiver === state2 : state2.has(receiver);
 }
 function __addDisposableResource(env, value, async) {
   if (value !== null && value !== void 0) {
@@ -2299,7 +2299,7 @@ var require_events = __commonJS({
       }
       return callBridge("emit", { event, payload: newPayload });
     };
-    var on2 = (event, callback) => {
+    var on = (event, callback) => {
       return callBridge("on", { event, callback: wrapCallback(callback) });
     };
     var emitPublic = async (event, payload) => {
@@ -2314,7 +2314,7 @@ var require_events = __commonJS({
     };
     exports.events = {
       emit,
-      on: on2,
+      on,
       emitPublic,
       onPublic
     };
@@ -2434,7 +2434,7 @@ Please see https://iframe-resizer.com/upgrade for more details.
         if (requestAnimationFrame) {
           requestAnimationFrame = requestAnimationFrame.bind(window);
         } else {
-          log2("setup", "RequestAnimationFrame not supported");
+          log("setup", "RequestAnimationFrame not supported");
         }
       }
       function getMyID(iframeId) {
@@ -2450,7 +2450,7 @@ Please see https://iframe-resizer.com/upgrade for more details.
       function isLogEnabled(iframeId) {
         return settings[iframeId] ? settings[iframeId].log : logEnabled;
       }
-      function log2(iframeId, msg) {
+      function log(iframeId, msg) {
         output("log", iframeId, msg, isLogEnabled(iframeId));
       }
       function info(iframeId, msg) {
@@ -2469,7 +2469,7 @@ Please see https://iframe-resizer.com/upgrade for more details.
           function resize() {
             setSize(messageData);
             setPagePosition(iframeId);
-            on2("onResized", messageData);
+            on("onResized", messageData);
           }
           ensureInRange("Height");
           ensureInRange("Width");
@@ -2506,14 +2506,14 @@ Please see https://iframe-resizer.com/upgrade for more details.
         }
         function ensureInRange(Dimension) {
           var max = Number(settings[iframeId]["max" + Dimension]), min = Number(settings[iframeId]["min" + Dimension]), dimension = Dimension.toLowerCase(), size = Number(messageData[dimension]);
-          log2(iframeId, "Checking " + dimension + " is in range " + min + "-" + max);
+          log(iframeId, "Checking " + dimension + " is in range " + min + "-" + max);
           if (size < min) {
             size = min;
-            log2(iframeId, "Set " + dimension + " to min value");
+            log(iframeId, "Set " + dimension + " to min value");
           }
           if (size > max) {
             size = max;
-            log2(iframeId, "Set " + dimension + " to max value");
+            log(iframeId, "Set " + dimension + " to max value");
           }
           messageData[dimension] = "" + size;
         }
@@ -2521,7 +2521,7 @@ Please see https://iframe-resizer.com/upgrade for more details.
           function checkAllowedOrigin() {
             function checkList() {
               var i = 0, retCode = false;
-              log2(
+              log(
                 iframeId,
                 "Checking connection is from allowed list of origins: " + checkOrigin
               );
@@ -2535,7 +2535,7 @@ Please see https://iframe-resizer.com/upgrade for more details.
             }
             function checkSingle() {
               var remoteHost = settings[iframeId] && settings[iframeId].remoteHost;
-              log2(iframeId, "Checking connection is from: " + remoteHost);
+              log(iframeId, "Checking connection is from: " + remoteHost);
               return origin === remoteHost;
             }
             return checkOrigin.constructor === Array ? checkList() : checkSingle();
@@ -2554,7 +2554,7 @@ Please see https://iframe-resizer.com/upgrade for more details.
         function isMessageFromMetaParent() {
           var retCode = messageData.type in { true: 1, false: 1, undefined: 1 };
           if (retCode) {
-            log2(iframeId, "Ignoring init message from meta parent page");
+            log(iframeId, "Ignoring init message from meta parent page");
           }
           return retCode;
         }
@@ -2562,15 +2562,15 @@ Please see https://iframe-resizer.com/upgrade for more details.
           return msg.slice(msg.indexOf(":") + msgHeaderLen + offset);
         }
         function forwardMsgFromIFrame(msgBody) {
-          log2(
+          log(
             iframeId,
             "onMessage passed: {iframe: " + messageData.iframe.id + ", message: " + msgBody + "}"
           );
-          on2("onMessage", {
+          on("onMessage", {
             iframe: messageData.iframe,
             message: JSON.parse(msgBody)
           });
-          log2(iframeId, "--");
+          log(iframeId, "--");
         }
         function getPageInfo() {
           var bodyPosition = document.body.getBoundingClientRect(), iFramePosition = messageData.iframe.getBoundingClientRect();
@@ -2612,7 +2612,7 @@ Please see https://iframe-resizer.com/upgrade for more details.
             }
             ;
             ["scroll", "resize"].forEach(function(evt) {
-              log2(id, type + evt + " listener for sendPageInfo");
+              log(id, type + evt + " listener for sendPageInfo");
               func(window, evt, sendPageInfo);
             });
           }
@@ -2654,7 +2654,7 @@ Please see https://iframe-resizer.com/upgrade for more details.
           function reposition() {
             pagePosition = newPosition;
             scrollTo();
-            log2(iframeId, "--");
+            log(iframeId, "--");
           }
           function calcOffset() {
             return {
@@ -2676,7 +2676,7 @@ Please see https://iframe-resizer.com/upgrade for more details.
             }
           }
           var offset = addOffset ? getElementPosition(messageData.iframe) : { x: 0, y: 0 }, newPosition = calcOffset();
-          log2(
+          log(
             iframeId,
             "Reposition requested from iFrame (offset x:" + offset.x + " y:" + offset.y + ")"
           );
@@ -2687,7 +2687,7 @@ Please see https://iframe-resizer.com/upgrade for more details.
           }
         }
         function scrollTo() {
-          if (false === on2("onScroll", pagePosition)) {
+          if (false === on("onScroll", pagePosition)) {
             unsetPagePosition();
           } else {
             setPagePosition(iframeId);
@@ -2696,7 +2696,7 @@ Please see https://iframe-resizer.com/upgrade for more details.
         function findTarget(location) {
           function jumpToTarget() {
             var jumpPosition = getElementPosition(target);
-            log2(
+            log(
               iframeId,
               "Moving to in page link (#" + hash + ") at x: " + jumpPosition.x + " y: " + jumpPosition.y
             );
@@ -2705,13 +2705,13 @@ Please see https://iframe-resizer.com/upgrade for more details.
               y: jumpPosition.y
             };
             scrollTo();
-            log2(iframeId, "--");
+            log(iframeId, "--");
           }
           function jumpToParent() {
             if (window.parentIFrame) {
               window.parentIFrame.moveToAnchor(hash);
             } else {
-              log2(
+              log(
                 iframeId,
                 "In page link #" + hash + " not found and window.parentIFrame not found"
               );
@@ -2721,7 +2721,7 @@ Please see https://iframe-resizer.com/upgrade for more details.
           if (target) {
             jumpToTarget();
           } else if (window.top === window.self) {
-            log2(iframeId, "In page link #" + hash + " not found");
+            log(iframeId, "In page link #" + hash + " not found");
           } else {
             jumpToParent();
           }
@@ -2740,14 +2740,14 @@ Please see https://iframe-resizer.com/upgrade for more details.
               y: messageData.height
             };
           }
-          on2(event2, {
+          on(event2, {
             iframe: messageData.iframe,
             screenX: Number(mousePos.x),
             screenY: Number(mousePos.y),
             type: messageData.type
           });
         }
-        function on2(funcName, val) {
+        function on(funcName, val) {
           return chkEvent(iframeId, funcName, val);
         }
         function actionMsg() {
@@ -2803,7 +2803,7 @@ Please see https://iframe-resizer.com/upgrade for more details.
             }
             case "init": {
               resizeIFrame();
-              on2("onInit", messageData.iframe);
+              on("onInit", messageData.iframe);
               break;
             }
             default: {
@@ -2852,7 +2852,7 @@ Please see https://iframe-resizer.com/upgrade for more details.
             settings[iframeId].loaded = true;
           }
           if (!isMessageFromMetaParent() && hasSettings(iframeId)) {
-            log2(iframeId, "Received: " + msg);
+            log(iframeId, "Received: " + msg);
             if (checkIFrameExists() && isMessageFromIFrame()) {
               actionMsg();
             }
@@ -2882,10 +2882,10 @@ Please see https://iframe-resizer.com/upgrade for more details.
       function closeIFrame(iframe) {
         var iframeId = iframe.id;
         if (chkEvent(iframeId, "onClose", iframeId) === false) {
-          log2(iframeId, "Close iframe cancelled by onClose event");
+          log(iframeId, "Close iframe cancelled by onClose event");
           return;
         }
-        log2(iframeId, "Removing iFrame: " + iframeId);
+        log(iframeId, "Removing iFrame: " + iframeId);
         try {
           if (iframe.parentNode) {
             iframe.parentNode.removeChild(iframe);
@@ -2894,7 +2894,7 @@ Please see https://iframe-resizer.com/upgrade for more details.
           warn(error);
         }
         chkEvent(iframeId, "onClosed", iframeId);
-        log2(iframeId, "--");
+        log(iframeId, "--");
         removeIframeListeners(iframe);
         if (destroyObserver) {
           destroyObserver.disconnect();
@@ -2907,7 +2907,7 @@ Please see https://iframe-resizer.com/upgrade for more details.
             x: window.pageXOffset === undefined2 ? document.documentElement.scrollLeft : window.pageXOffset,
             y: window.pageYOffset === undefined2 ? document.documentElement.scrollTop : window.pageYOffset
           };
-          log2(
+          log(
             iframeId,
             "Get page position: " + pagePosition.x + "," + pagePosition.y
           );
@@ -2916,7 +2916,7 @@ Please see https://iframe-resizer.com/upgrade for more details.
       function setPagePosition(iframeId) {
         if (null !== pagePosition) {
           window.scrollTo(pagePosition.x, pagePosition.y);
-          log2(
+          log(
             iframeId,
             "Set page position: " + pagePosition.x + "," + pagePosition.y
           );
@@ -2931,7 +2931,7 @@ Please see https://iframe-resizer.com/upgrade for more details.
           setSize(messageData);
           trigger("reset", "reset", messageData.iframe, messageData.id);
         }
-        log2(
+        log(
           messageData.id,
           "Size reset requested by " + ("init" === messageData.type ? "host page" : "iFrame")
         );
@@ -2941,11 +2941,11 @@ Please see https://iframe-resizer.com/upgrade for more details.
       function setSize(messageData) {
         function setDimension(dimension) {
           if (!messageData.id) {
-            log2("undefined", "messageData id not set");
+            log("undefined", "messageData id not set");
             return;
           }
           messageData.iframe.style[dimension] = messageData[dimension] + "px";
-          log2(
+          log(
             messageData.id,
             "IFrame (" + iframeId + ") " + dimension + " set to " + messageData[dimension] + "px"
           );
@@ -2953,7 +2953,7 @@ Please see https://iframe-resizer.com/upgrade for more details.
         function chkZero(dimension) {
           if (!hiddenCheckEnabled && "0" === messageData[dimension]) {
             hiddenCheckEnabled = true;
-            log2(iframeId, "Hidden iFrame detected, creating visibility listener");
+            log(iframeId, "Hidden iFrame detected, creating visibility listener");
             fixHiddenIFrames();
           }
         }
@@ -2974,7 +2974,7 @@ Please see https://iframe-resizer.com/upgrade for more details.
       function syncResize(func, messageData, doNotSync) {
         if (doNotSync !== messageData.type && requestAnimationFrame && // including check for jasmine because had trouble getting spy to work in unit test using requestAnimationFrame
         !window.jasmine) {
-          log2(messageData.id, "Requesting animation frame");
+          log(messageData.id, "Requesting animation frame");
           requestAnimationFrame(func);
         } else {
           func();
@@ -2983,7 +2983,7 @@ Please see https://iframe-resizer.com/upgrade for more details.
       function trigger(calleeMsg, msg, iframe, id, noResponseWarning) {
         function postMessageToIFrame() {
           var target = settings[id] && settings[id].targetOrigin;
-          log2(
+          log(
             id,
             "[" + calleeMsg + "] Sending msg to iframe[" + id + "] (" + msg + ") targetOrigin: " + target
           );
@@ -3035,7 +3035,7 @@ Please see https://iframe-resizer.com/upgrade for more details.
             var styleValue = settings[iframeId][style];
             if (Infinity !== styleValue && 0 !== styleValue) {
               iframe.style[style] = isNumber(styleValue) ? styleValue + "px" : styleValue;
-              log2(iframeId, "Set " + style + " = " + iframe.style[style]);
+              log(iframeId, "Set " + style + " = " + iframe.style[style]);
             }
           }
           function chkMinMax(dimension) {
@@ -3066,7 +3066,7 @@ Please see https://iframe-resizer.com/upgrade for more details.
           if ("" === iframeId2) {
             iframe.id = iframeId2 = newId();
             logEnabled = (options || {}).log;
-            log2(
+            log(
               iframeId2,
               "Added missing iframe ID: " + iframeId2 + " (" + iframe.src + ")"
             );
@@ -3074,7 +3074,7 @@ Please see https://iframe-resizer.com/upgrade for more details.
           return iframeId2;
         }
         function setScrolling() {
-          log2(
+          log(
             iframeId,
             "IFrame scrolling " + (settings[iframeId] && settings[iframeId].scrolling ? "enabled" : "disabled") + " for " + iframeId
           );
@@ -3271,7 +3271,7 @@ Please see https://iframe-resizer.com/upgrade for more details.
           });
         }
         function mutationObserved(mutations) {
-          log2(
+          log(
             "window",
             "Mutation observed: " + mutations[0].target + " " + mutations[0].type
           );
@@ -3297,7 +3297,7 @@ Please see https://iframe-resizer.com/upgrade for more details.
         function resize() {
           sendTriggerMsg("Window " + event, "resize");
         }
-        log2("window", "Trigger event: " + event);
+        log("window", "Trigger event: " + event);
         debouce(resize, 16);
       }
       function tabVisible() {
@@ -3305,7 +3305,7 @@ Please see https://iframe-resizer.com/upgrade for more details.
           sendTriggerMsg("Tab Visible", "resize");
         }
         if ("hidden" !== document.visibilityState) {
-          log2("document", "Trigger event: Visibility change");
+          log("document", "Trigger event: Visibility change");
           debouce(resize, 16);
         }
       }
@@ -3489,7 +3489,7 @@ var require_iframeResizer_contentWindow = __commonJS({
       function formatLogMsg(msg) {
         return msgID + "[" + myID + "] " + msg;
       }
-      function log2(msg) {
+      function log(msg) {
         if (logging && "object" === typeof window.console) {
           console.log(formatLogMsg(msg));
         }
@@ -3501,7 +3501,7 @@ var require_iframeResizer_contentWindow = __commonJS({
       }
       function init() {
         readDataFromParent();
-        log2("Initialising iFrame (" + window.location.href + ")");
+        log("Initialising iFrame (" + window.location.href + ")");
         readDataFromPage();
         setMargin();
         setBodyStyle("background", bodyBackground);
@@ -3552,7 +3552,7 @@ var require_iframeResizer_contentWindow = __commonJS({
       function readDataFromPage() {
         function readData() {
           var data = window.iFrameResizer;
-          log2("Reading data from page: " + JSON.stringify(data));
+          log("Reading data from page: " + JSON.stringify(data));
           Object.keys(data).forEach(depricate, data);
           onMessage = "onMessage" in data ? data.onMessage : onMessage;
           onReady = "onReady" in data ? data.onReady : onReady;
@@ -3562,7 +3562,7 @@ var require_iframeResizer_contentWindow = __commonJS({
         }
         function setupCustomCalcMethods(calcMode, calcFunc) {
           if ("function" === typeof calcMode) {
-            log2("Setup custom " + calcFunc + "CalcMethod");
+            log("Setup custom " + calcFunc + "CalcMethod");
             customCalcMethods[calcFunc] = calcMode;
             calcMode = "custom";
           }
@@ -3573,7 +3573,7 @@ var require_iframeResizer_contentWindow = __commonJS({
           heightCalcMode = setupCustomCalcMethods(heightCalcMode, "height");
           widthCalcMode = setupCustomCalcMethods(widthCalcMode, "width");
         }
-        log2("TargetOrigin for parent set to: " + targetOriginDefault);
+        log("TargetOrigin for parent set to: " + targetOriginDefault);
       }
       function chkCSS(attr, value) {
         if (-1 !== value.indexOf("-")) {
@@ -3585,7 +3585,7 @@ var require_iframeResizer_contentWindow = __commonJS({
       function setBodyStyle(attr, value) {
         if (undefined2 !== value && "" !== value && "null" !== value) {
           document.body.style[attr] = value;
-          log2("Body " + attr + ' set to "' + value + '"');
+          log("Body " + attr + ' set to "' + value + '"');
         }
       }
       function setMargin() {
@@ -3597,7 +3597,7 @@ var require_iframeResizer_contentWindow = __commonJS({
       function stopInfiniteResizingOfIFrame() {
         document.documentElement.style.height = "";
         document.body.style.height = "";
-        log2('HTML & body height set to "auto"');
+        log('HTML & body height set to "auto"');
       }
       function manageTriggerEvent(options2) {
         var listener = {
@@ -3620,7 +3620,7 @@ var require_iframeResizer_contentWindow = __commonJS({
         } else {
           listener[options2.method](options2.eventName);
         }
-        log2(
+        log(
           capitalizeFirstLetter(options2.method) + " event listener: " + options2.eventType
         );
       }
@@ -3734,7 +3734,7 @@ var require_iframeResizer_contentWindow = __commonJS({
             );
             calcMode = calcModeDefault;
           }
-          log2(type + ' calculation method set to "' + calcMode + '"');
+          log(type + ' calculation method set to "' + calcMode + '"');
         }
         return calcMode;
       }
@@ -3759,7 +3759,7 @@ var require_iframeResizer_contentWindow = __commonJS({
           manageEventListeners("add");
           setupMutationObserver();
         } else {
-          log2("Auto Resize disabled");
+          log("Auto Resize disabled");
         }
       }
       function disconnectMutationObserver() {
@@ -3796,14 +3796,14 @@ var require_iframeResizer_contentWindow = __commonJS({
         function findTarget(location) {
           function jumpToTarget(target3) {
             var jumpPosition = getElementPosition(target3);
-            log2(
+            log(
               "Moving to in page link (#" + hash + ") at x: " + jumpPosition.x + " y: " + jumpPosition.y
             );
             sendMsg(jumpPosition.y, jumpPosition.x, "scrollToOffset");
           }
           var hash = location.split("#")[1] || location, hashData = decodeURIComponent(hash), target2 = document.getElementById(hashData) || document.getElementsByName(hashData)[0];
           if (undefined2 === target2) {
-            log2(
+            log(
               "In page link (#" + hash + ") not found in iFrame, so sending to parent"
             );
             sendMsg(0, 0, "inPageLink", "#" + hash);
@@ -3841,7 +3841,7 @@ var require_iframeResizer_contentWindow = __commonJS({
         }
         function enableInPageLinks() {
           if (Array.prototype.forEach && document.querySelectorAll) {
-            log2("Setting up location.hash handlers");
+            log("Setting up location.hash handlers");
             bindAnchors();
             bindLocationHash();
             initCheck();
@@ -3854,7 +3854,7 @@ var require_iframeResizer_contentWindow = __commonJS({
         if (inPageLinks.enable) {
           enableInPageLinks();
         } else {
-          log2("In page linking not enabled");
+          log("In page linking not enabled");
         }
         return {
           findTarget
@@ -3866,14 +3866,14 @@ var require_iframeResizer_contentWindow = __commonJS({
           sendMsg(0, 0, e.type, e.screenY + ":" + e.screenX);
         }
         function addMouseListener(evt, name) {
-          log2("Add event listener: " + name);
+          log("Add event listener: " + name);
           addEventListener(window.document, evt, sendMouse);
         }
         addMouseListener("mouseenter", "Mouse Enter");
         addMouseListener("mouseleave", "Mouse Leave");
       }
       function setupPublicMethods() {
-        log2("Enable public methods");
+        log("Enable public methods");
         win.parentIFrame = {
           autoResize: function autoResizeF(resize) {
             if (true === resize && false === autoResize) {
@@ -3926,7 +3926,7 @@ var require_iframeResizer_contentWindow = __commonJS({
             checkWidthMode();
           },
           setTargetOrigin: function setTargetOriginF(targetOrigin) {
-            log2("Set targetOrigin: " + targetOrigin);
+            log("Set targetOrigin: " + targetOrigin);
             targetOriginDefault = targetOrigin;
           },
           size: function sizeF(customHeight, customWidth) {
@@ -3942,7 +3942,7 @@ var require_iframeResizer_contentWindow = __commonJS({
       }
       function initInterval() {
         if (0 !== interval) {
-          log2("setInterval: " + interval + "ms");
+          log("setInterval: " + interval + "ms");
           intervalTimer = setInterval(function() {
             sendSize("interval", "setInterval: " + interval);
           }, Math.abs(interval));
@@ -3952,7 +3952,7 @@ var require_iframeResizer_contentWindow = __commonJS({
         function addImageLoadListners(mutation) {
           function addImageLoadListener(element) {
             if (false === element.complete) {
-              log2("Attach listeners to " + element.src);
+              log("Attach listeners to " + element.src);
               element.addEventListener("load", imageLoaded, false);
               element.addEventListener("error", imageError, false);
               elements.push(element);
@@ -3971,7 +3971,7 @@ var require_iframeResizer_contentWindow = __commonJS({
           elements.splice(elements.indexOf(element), 1);
         }
         function removeImageLoadListener(element) {
-          log2("Remove listeners from " + element.src);
+          log("Remove listeners from " + element.src);
           element.removeEventListener("load", imageLoaded, false);
           element.removeEventListener("error", imageError, false);
           removeFromArray(element);
@@ -4003,7 +4003,7 @@ var require_iframeResizer_contentWindow = __commonJS({
             subtree: true
           };
           observer = new MutationObserver(mutationObserved);
-          log2("Create body MutationObserver");
+          log("Create body MutationObserver");
           observer.observe(target2, config);
           return observer;
         }
@@ -4011,7 +4011,7 @@ var require_iframeResizer_contentWindow = __commonJS({
         return {
           disconnect: function() {
             if ("disconnect" in observer) {
-              log2("Disconnect body MutationObserver");
+              log("Disconnect body MutationObserver");
               observer.disconnect();
               elements.forEach(removeImageLoadListener);
             }
@@ -4027,7 +4027,7 @@ var require_iframeResizer_contentWindow = __commonJS({
             bodyObserver = setupBodyMutationObserver();
           }
         } else {
-          log2("MutationObserver not supported in this browser!");
+          log("MutationObserver not supported in this browser!");
           initInterval();
         }
       }
@@ -4041,7 +4041,7 @@ var require_iframeResizer_contentWindow = __commonJS({
       function chkEventThottle(timer) {
         if (timer > throttledTimer / 2) {
           throttledTimer = 2 * timer;
-          log2("Event throttle increased to " + throttledTimer + "ms");
+          log("Event throttle increased to " + throttledTimer + "ms");
         }
       }
       function getMaxElement(side, elements) {
@@ -4053,8 +4053,8 @@ var require_iframeResizer_contentWindow = __commonJS({
           }
         }
         timer = Date.now() - timer;
-        log2("Parsed " + elementsLength + " HTML elements");
-        log2("Element position calculated in " + timer + "ms");
+        log("Parsed " + elementsLength + " HTML elements");
+        log("Element position calculated in " + timer + "ms");
         chkEventThottle(timer);
         return maxVal;
       }
@@ -4169,7 +4169,7 @@ var require_iframeResizer_contentWindow = __commonJS({
           return heightCalcMode in resetRequiredMethods || calculateWidth && widthCalcMode in resetRequiredMethods;
         }
         function logIgnored() {
-          log2("No change in size detected");
+          log("No change in size detected");
         }
         function checkDownSizing() {
           if (isForceResizableEvent() && isForceResizableCalcMode()) {
@@ -4190,14 +4190,14 @@ var require_iframeResizer_contentWindow = __commonJS({
       function sendSize(triggerEvent, triggerEventDesc, customHeight, customWidth) {
         function recordTrigger() {
           if (!(triggerEvent in { reset: 1, resetPage: 1, init: 1 })) {
-            log2("Trigger event: " + triggerEventDesc);
+            log("Trigger event: " + triggerEventDesc);
           }
         }
         function isDoubleFiredEvent() {
           return triggerLocked && triggerEvent in doubleEventList;
         }
         if (isDoubleFiredEvent()) {
-          log2("Trigger event cancelled: " + triggerEvent);
+          log("Trigger event cancelled: " + triggerEvent);
         } else {
           recordTrigger();
           if (triggerEvent === "init") {
@@ -4215,13 +4215,13 @@ var require_iframeResizer_contentWindow = __commonJS({
       function lockTrigger() {
         if (!triggerLocked) {
           triggerLocked = true;
-          log2("Trigger event lock on");
+          log("Trigger event lock on");
         }
         clearTimeout(triggerLockedTimer);
         triggerLockedTimer = setTimeout(function() {
           triggerLocked = false;
-          log2("Trigger event lock off");
-          log2("--");
+          log("Trigger event lock off");
+          log("--");
         }, eventCancelTimer);
       }
       function triggerReset(triggerEvent) {
@@ -4232,7 +4232,7 @@ var require_iframeResizer_contentWindow = __commonJS({
       function resetIFrame(triggerEventDesc) {
         var hcm = heightCalcMode;
         heightCalcMode = heightCalcModeDefault;
-        log2("Reset trigger event: " + triggerEventDesc);
+        log("Reset trigger event: " + triggerEventDesc);
         lockTrigger();
         triggerReset("reset");
         heightCalcMode = hcm;
@@ -4242,12 +4242,12 @@ var require_iframeResizer_contentWindow = __commonJS({
           if (undefined2 === targetOrigin) {
             targetOrigin = targetOriginDefault;
           } else {
-            log2("Message targetOrigin: " + targetOrigin);
+            log("Message targetOrigin: " + targetOrigin);
           }
         }
         function sendToParent() {
           var size = height2 + ":" + width2, message = myID + ":" + size + ":" + triggerEvent + (undefined2 === msg ? "" : ":" + msg);
-          log2("Sending message to host page (" + message + ")");
+          log("Sending message to host page (" + message + ")");
           target.postMessage(msgID + message, targetOrigin);
         }
         if (true === sendPermit) {
@@ -4268,9 +4268,9 @@ var require_iframeResizer_contentWindow = __commonJS({
           },
           reset: function resetFromParent() {
             if (initLock) {
-              log2("Page reset ignored by init");
+              log("Page reset ignored by init");
             } else {
-              log2("Page size reset by host page");
+              log("Page size reset by host page");
               triggerReset("resetPage");
             }
           },
@@ -4286,15 +4286,15 @@ var require_iframeResizer_contentWindow = __commonJS({
           // Backward compatibility
           pageInfo: function pageInfoFromParent() {
             var msgBody = getData();
-            log2("PageInfoFromParent called from parent: " + msgBody);
+            log("PageInfoFromParent called from parent: " + msgBody);
             onPageInfo(JSON.parse(msgBody));
-            log2(" --");
+            log(" --");
           },
           message: function messageFromParent() {
             var msgBody = getData();
-            log2("onMessage called from parent: " + msgBody);
+            log("onMessage called from parent: " + msgBody);
             onMessage(JSON.parse(msgBody));
-            log2(" --");
+            log(" --");
           }
         };
         function isMessageForUs() {
@@ -4326,7 +4326,7 @@ var require_iframeResizer_contentWindow = __commonJS({
           } else if (isInitMsg()) {
             processRequestFromParent.init();
           } else {
-            log2(
+            log(
               'Ignored message of type "' + getMessageType() + '". Received before initialization.'
             );
           }
@@ -4667,13 +4667,13 @@ var require_panel = __commonJS({
     var bridge_1 = require_bridge();
     var errors_1 = require_errors();
     var callBridge = (0, bridge_1.getCallBridge)();
-    var open = async ({ resource, render, onClose, title, icon }) => {
-      if (render !== void 0 && render !== "native") {
-        throw new errors_1.BridgeAPIError(`Invalid render value '${String(render)}'. Only 'native' is supported.`);
+    var open = async ({ resource, render: render2, onClose, title, icon }) => {
+      if (render2 !== void 0 && render2 !== "native") {
+        throw new errors_1.BridgeAPIError(`Invalid render value '${String(render2)}'. Only 'native' is supported.`);
       }
       let result;
       try {
-        result = await callBridge("openPanel", { resource, render, onClose, title, icon });
+        result = await callBridge("openPanel", { resource, render: render2, onClose, title, icon });
       } catch {
         throw new errors_1.BridgeAPIError("Unable to open panel.");
       }
@@ -6139,55 +6139,203 @@ var require_out3 = __commonJS({
 
 // static/main.js
 var import_bridge = __toESM(require_out3());
-var logBox = document.getElementById("log");
-var log = (label, value) => {
-  const text = typeof value === "string" ? value : JSON.stringify(value, null, 2);
-  logBox.textContent += `
 
-[${(/* @__PURE__ */ new Date()).toLocaleTimeString()}] ${label}
-${text}`;
-};
-var on = (id, fn) => document.getElementById(id).addEventListener("click", () => fn().catch((e) => log(`${id} failed`, String(e))));
-on("server", async () => {
-  const started = Date.now();
-  const result = await (0, import_bridge.invoke)("probe");
-  log(`server (${Date.now() - started} ms round trip)`, result);
-  log("bridge context (untrusted, for comparison)", await import_bridge.view.getContext());
-});
-on("mic", async () => {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-  log("microphone", `granted, tracks: ${stream.getAudioTracks().map((t) => t.label).join(", ")}`);
-  stream.getTracks().forEach((t) => t.stop());
-});
-async function cloudSpeech(lang) {
-  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!Recognition) return log("speech recognition", "not supported in this browser");
-  const rec = new Recognition();
-  rec.lang = lang;
-  rec.interimResults = false;
-  let started = 0;
-  rec.onspeechend = () => started = Date.now();
-  rec.onresult = (e) => log(`online ${lang} (${started ? Date.now() - started : "?"} ms after you stopped)`, e.results[0][0].transcript);
-  rec.onerror = (e) => log(`online recognition error (${lang})`, e.error);
-  rec.start();
-  log(`online ${lang}`, "listening... say one sentence");
-}
-on("cloud-fr", () => cloudSpeech("fr-FR"));
-on("cloud-en", () => cloudSpeech("en-US"));
-var loadVoices = () => new Promise((resolve) => {
-  const now = speechSynthesis.getVoices();
-  if (now.length) return resolve(now);
-  speechSynthesis.addEventListener("voiceschanged", () => resolve(speechSynthesis.getVoices()), { once: true });
-  setTimeout(() => resolve(speechSynthesis.getVoices()), 3e3);
-});
-on("tts", async () => {
-  const voices = await loadVoices();
-  const local = voices.filter((v) => v.localService);
-  log("voices", `${voices.length} in total, ${local.length} local:
-` + local.map((v) => `${v.name} (${v.lang})`).join("\n"));
-  const voice = local.find((v) => v.lang.startsWith("en")) || local[0];
-  if (!voice) return;
-  const utterance = new SpeechSynthesisUtterance("Why does the retry run inside the webhook handler?");
-  utterance.voice = voice;
+// static/voice.js
+var SPEECH_LANG = { en: "en-US", fr: "fr-FR" };
+var Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+var canListen = Boolean(Recognition);
+var voices = [];
+var loadVoices = () => voices = speechSynthesis.getVoices();
+loadVoices();
+speechSynthesis.addEventListener?.("voiceschanged", loadVoices);
+function speak(text, lang) {
+  speechSynthesis.cancel();
+  const code = SPEECH_LANG[lang] ?? "en-US";
+  const voice = voices.find((v) => v.localService && v.lang === code) ?? voices.find((v) => v.lang.startsWith(code.slice(0, 2)));
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = code;
+  if (voice) utterance.voice = voice;
   speechSynthesis.speak(utterance);
+}
+var stopSpeaking = () => speechSynthesis.cancel();
+function listen(lang, onText, onError) {
+  const rec = new Recognition();
+  rec.lang = SPEECH_LANG[lang] ?? "en-US";
+  rec.continuous = true;
+  rec.interimResults = true;
+  let finished = "";
+  let active = true;
+  rec.onresult = (event) => {
+    let interim = "";
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const piece = event.results[i][0].transcript;
+      if (event.results[i].isFinal) finished = `${finished} ${piece}`.trim();
+      else interim += piece;
+    }
+    onText(`${finished} ${interim}`.trim());
+  };
+  rec.onerror = (event) => {
+    if (event.error === "no-speech" || event.error === "aborted") return;
+    active = false;
+    onError(event.error);
+  };
+  rec.onend = () => active && rec.start();
+  rec.start();
+  return {
+    stop() {
+      active = false;
+      rec.stop();
+    }
+  };
+}
+
+// static/main.js
+var STATUS_LABEL = {
+  en: { clear: "Clear", recheck: "Worth a second look", not_discussed: "Not discussed" },
+  fr: { clear: "Clair", recheck: "\xC0 revoir", not_discussed: "Non abord\xE9" }
+};
+var state = { session: null, busy: "", error: "", draft: "", listening: null, lang: "en", spokenTurns: 0 };
+var app = document.getElementById("app");
+var escape = (text) => String(text ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+function set(patch) {
+  Object.assign(state, patch);
+  render();
+}
+async function call(name, payload, busy) {
+  stopListening();
+  set({ busy, error: "" });
+  try {
+    const result = await (0, import_bridge.invoke)(name, payload);
+    if (result?.error) return set({ busy: "", error: result.error });
+    set({ busy: "", session: result.session, draft: "" });
+    afterUpdate();
+  } catch (error) {
+    set({ busy: "", error: String(error?.message ?? error) });
+  }
+}
+function afterUpdate() {
+  const s = state.session;
+  if (!s) return;
+  if (s.turns.length > state.spokenTurns) {
+    const last = s.turns.at(-1);
+    if (last.role === "ai") speak(last.text, s.lang);
+    state.spokenTurns = s.turns.length;
+  }
+  if (s.status === "summarizing" && !state.busy) call("session:summarize", {}, "summary");
+}
+function startListening() {
+  stopSpeaking();
+  const handle = listen(
+    state.session.lang,
+    (text) => {
+      state.draft = text;
+      const box = document.getElementById("draft");
+      if (box) box.value = text;
+    },
+    (error) => set({ listening: null, error: `Microphone: ${error}. You can type your answer instead.` })
+  );
+  set({ listening: handle });
+}
+function stopListening() {
+  state.listening?.stop();
+  state.listening = null;
+}
+var actions = {
+  start: () => call("session:start", { lang: state.lang }, "plan"),
+  listen: () => state.listening ? (stopListening(), render()) : startListening(),
+  send: () => call("session:answer", { text: state.draft, turns: state.session.turns.length }, "answer"),
+  repeat: () => speak(state.session.turns.at(-1).text, state.session.lang),
+  restart: () => {
+    state.spokenTurns = 0;
+    call("session:reset", {}, "reset");
+  }
+};
+function introView() {
+  return `
+    <h2>Explain your pull request</h2>
+    <p>Two minutes, out loud, before you merge. A few questions about your own changes, then a private note on what to re-read.</p>
+    <p class="muted">Only you see this conversation and its result. Your code stays in Atlassian; voice uses your browser's speech service, and you can type instead.</p>
+    <div class="row">
+      <label for="lang" class="muted">Language</label>
+      <select id="lang">
+        <option value="en" ${state.lang === "en" ? "selected" : ""}>English</option>
+        <option value="fr" ${state.lang === "fr" ? "selected" : ""}>Fran\xE7ais</option>
+      </select>
+      <button class="primary" data-action="start" ${state.busy ? "disabled" : ""}>Start</button>
+    </div>`;
+}
+function conversationView(s) {
+  const last = s.turns.at(-1);
+  const listening = Boolean(state.listening);
+  const history = s.turns.slice(0, -1).map((t) => `<p class="turn"><strong>${t.role === "ai" ? "Defendable" : "You"}:</strong> ${escape(t.text)}</p>`).join("");
+  return `
+    <div class="progress">Question ${s.asked} of ${s.total}</div>
+    <div class="question">${escape(last.text)}</div>
+    <div class="row">
+      ${canListen ? `<button data-action="listen" class="${listening ? "listening" : ""}">${listening ? "Stop listening" : "Answer out loud"}</button>` : ""}
+      <button data-action="repeat">Repeat the question</button>
+    </div>
+    <p></p>
+    <label for="draft" class="muted">${canListen ? "Your answer (you can correct it before sending)" : "Your answer"}</label>
+    <textarea id="draft" placeholder="${listening ? "Listening\u2026" : "Speak or type your answer"}">${escape(state.draft)}</textarea>
+    <div class="row"><button class="primary" data-action="send" ${state.busy ? "disabled" : ""}>Send</button></div>
+    ${history ? `<details><summary class="muted">Conversation so far</summary>${history}</details>` : ""}`;
+}
+function summaryView(s) {
+  const labels = STATUS_LABEL[s.lang] ?? STATUS_LABEL.en;
+  const items = s.summary.items.map(
+    (i) => `
+      <div class="item">
+        <div class="row"><span class="badge ${i.status}">${labels[i.status]}</span><strong>${escape(i.topic)}</strong></div>
+        <div class="where">${escape(i.file)}${i.line ? `:${i.line}` : ""}</div>
+        <p>${escape(i.note)}</p>
+        ${i.quote ? `<blockquote>\u201C${escape(i.quote)}\u201D</blockquote>` : ""}
+      </div>`
+  ).join("");
+  return `
+    <h2>Your private summary</h2>
+    <p>${escape(s.summary.overall)}</p>
+    ${items}
+    <div class="row"><button data-action="restart">Start again</button></div>`;
+}
+var BUSY_TEXT = {
+  plan: "Reading your pull request and preparing a few questions\u2026",
+  answer: "Thinking\u2026",
+  summary: "Writing your private summary\u2026",
+  reset: "Starting over\u2026",
+  load: "Loading\u2026"
+};
+function render() {
+  const s = state.session;
+  let body;
+  if (!s) body = introView();
+  else if (s.status === "done") body = summaryView(s);
+  else if (s.status === "summarizing") body = '<p class="muted">Writing your private summary\u2026</p>';
+  else body = conversationView(s);
+  const busy = state.busy ? `<p class="row muted"><span class="spinner"></span>${BUSY_TEXT[state.busy]}</p>` : "";
+  const error = state.error ? `<p class="error" role="alert">${escape(state.error)}</p>` : "";
+  app.innerHTML = `${body}${busy}${error}`;
+}
+app.addEventListener("click", (event) => {
+  const action = event.target.closest("[data-action]")?.dataset.action;
+  if (action && !state.busy) actions[action]();
 });
+app.addEventListener("input", (event) => {
+  if (event.target.id === "draft") state.draft = event.target.value;
+  if (event.target.id === "lang") state.lang = event.target.value;
+});
+app.addEventListener("change", (event) => {
+  if (event.target.id === "lang") state.lang = event.target.value;
+});
+async function boot() {
+  await import_bridge.view.theme.enable().catch(() => {
+  });
+  render();
+  set({ busy: "load" });
+  const result = await (0, import_bridge.invoke)("session:get").catch((e) => ({ error: String(e) }));
+  if (result?.error) return set({ busy: "", error: result.error });
+  state.spokenTurns = result.session?.turns.length ?? 0;
+  set({ busy: "", session: result.session });
+  afterUpdate();
+}
+boot();

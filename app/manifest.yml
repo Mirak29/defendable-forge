@@ -2,6 +2,7 @@ permissions:
   scopes:
     - read:pullrequest:bitbucket
     - read:repository:bitbucket
+    - storage:app
 modules:
   bitbucket:repoPullRequestOverviewPanel:
     - key: defendable-panel
