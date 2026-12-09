@@ -6248,6 +6248,38 @@ function pauseToCheck({ text, lastSpeechAt: lastSpeechAt2, now, waitingSince: wa
   return now - lastSpeechAt2 >= needed ? "check" : null;
 }
 
+// static/pcm.ts
+async function recordPcm24k(seconds) {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+  const context = new AudioContext({ sampleRate: 24e3 });
+  const source = context.createMediaStreamSource(stream);
+  const processor = context.createScriptProcessor(4096, 1, 1);
+  const chunks = [];
+  processor.onaudioprocess = (event) => {
+    const input = event.inputBuffer.getChannelData(0);
+    const pcm = new Int16Array(input.length);
+    for (let i = 0; i < input.length; i++) pcm[i] = Math.max(-1, Math.min(1, input[i] ?? 0)) * 32767;
+    chunks.push(pcm);
+  };
+  source.connect(processor);
+  processor.connect(context.destination);
+  await new Promise((resolve) => setTimeout(resolve, seconds * 1e3));
+  processor.disconnect();
+  source.disconnect();
+  stream.getTracks().forEach((t) => t.stop());
+  await context.close();
+  const total = chunks.reduce((n, c) => n + c.length, 0);
+  const bytes = new Uint8Array(total * 2);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(new Uint8Array(chunk.buffer), offset);
+    offset += chunk.byteLength;
+  }
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 32768) binary += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  return btoa(binary);
+}
+
 // static/main.ts
 var STATUS_LABEL = {
   en: { clear: "Clear", recheck: "Worth a second look", not_discussed: "Not discussed" },
@@ -6255,6 +6287,7 @@ var STATUS_LABEL = {
 };
 var state = { session: null, busy: "", error: "", draft: "", lang: "en", voice: "idle", spokenTurns: 0 };
 var app = document.getElementById("app");
+var isDevelopment = false;
 var listener = null;
 var lastSpeechAt = 0;
 var silenceTimer;
@@ -6373,11 +6406,19 @@ var actions = {
     const last = state.session?.turns.at(-1);
     if (last) void sayThenListen(last.text);
   },
+  "probe-en": () => void probe("en"),
+  "probe-fr": () => void probe("fr"),
   restart: () => {
     state.spokenTurns = 0;
     void call("session:reset", {}, "reset");
   }
 };
+async function probe(lang) {
+  set({ busy: "answer", error: "Recording 4 seconds: speak now\u2026" });
+  const audio = await recordPcm24k(4);
+  const result = await ask("stt:probe", { audio, lang });
+  set({ busy: "", error: result.error ?? "no answer" });
+}
 function introView() {
   return `
     <h2>Explain your pull request</h2>
@@ -6390,7 +6431,8 @@ function introView() {
         <option value="fr" ${state.lang === "fr" ? "selected" : ""}>Fran\xE7ais</option>
       </select>
       <button class="primary" data-action="start" ${state.busy ? "disabled" : ""}>Start the conversation</button>
-    </div>`;
+    </div>
+    ${isDevelopment ? '<p class="row muted">Spike: <button data-action="probe-en">Meta transcription (EN, 4 s)</button><button data-action="probe-fr">Meta transcription (FR, 4 s)</button></p>' : ""}`;
 }
 var VOICE_TEXT = {
   speaking: "Speaking\u2026",
@@ -6472,6 +6514,8 @@ app.addEventListener("change", (event) => {
 async function boot() {
   await import_bridge.view.theme.enable().catch(() => {
   });
+  const ctx = await import_bridge.view.getContext().catch(() => null);
+  isDevelopment = ctx?.environmentType === "DEVELOPMENT";
   set({ busy: "load" });
   const result = await ask("session:get");
   if (result.error) return set({ busy: "", error: result.error });

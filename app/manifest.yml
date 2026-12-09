@@ -3,6 +3,11 @@ permissions:
     - read:pullrequest:bitbucket
     - read:repository:bitbucket
     - storage:app
+  external:
+    fetch:
+      backend:
+        # Meta's speech-to-text (voice only; code and diffs never go there).
+        - 'wss://api.meta.ai'
 modules:
   bitbucket:repoPullRequestOverviewPanel:
     - key: defendable-panel
