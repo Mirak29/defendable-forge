@@ -50,6 +50,21 @@ export function checkMove(raw: unknown, { final = false } = {}): Move {
   return { decision: 'next', reaction: text(move.reaction) }
 }
 
+const wordCount = (value: string) => value.split(/\s+/).filter(Boolean).length
+
+/**
+ * The answer as the developer meant it: the model's correction of the
+ * transcript (misheard technical words fixed), kept only if it stays about
+ * as long as what was heard; otherwise the transcript itself.
+ */
+export function checkHeard(transcript: string, corrected: unknown): string {
+  const fixed = text(corrected)
+  const heard = wordCount(transcript)
+  const words = wordCount(fixed)
+  if (!fixed || words < heard * 0.6 - 2 || words > heard * 1.5 + 3) return transcript
+  return fixed
+}
+
 /** One item per planned question, with a known status and its place in the code. */
 export function checkSummary(raw: unknown, plan: PlanQuestion[]): Summary {
   const given = new Map(list(record(raw).items).map((i) => [i.questionId, i]))

@@ -76,6 +76,7 @@ function startListening() {
       stopListening()
       set({ voice: 'paused', error: `Microphone: ${error}. You can type your answer instead.` })
     },
+    session.vocabulary,
   )
   // A few times a second: is this pause worth asking the model about?
   silenceTimer = setInterval(() => {

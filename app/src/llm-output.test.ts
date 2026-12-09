@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { toolArguments, checkPlan, checkMove, checkSummary } from './llm-output'
+import { toolArguments, checkPlan, checkMove, checkSummary, checkHeard } from './llm-output'
 
 const files = [{ file: 'src/payments/webhook.ts', lines: [9, 20, 21] }]
 
@@ -38,6 +38,20 @@ test('a question on a file outside the diff is dropped, a wrong line is cleared'
     files,
   )
   assert.deepEqual(plan.map((p) => [p.topic, p.line]), [['a', null], ['c', 9], ['d', 21]])
+})
+
+test('the corrected answer replaces the transcript when it only fixes words', () => {
+  const raw = 'let me try to turn it down with hook second step'
+  assert.equal(checkHeard(raw, 'The retry runs in the webhook, so it can take seconds.'), 'The retry runs in the webhook, so it can take seconds.')
+})
+
+test('a correction that adds or drops much is refused: the transcript stays', () => {
+  const raw = 'the retry is in the webhook'
+  assert.equal(checkHeard(raw, ''), raw)
+  assert.equal(checkHeard(raw, 42), raw)
+  assert.equal(checkHeard(raw, 'retry'), raw)
+  const padded = `${raw} ${'and also it handles every duplicate with an idempotency key stored in the database '.repeat(2)}`
+  assert.equal(checkHeard(raw, padded), raw)
 })
 
 test('a developer still mid-thought means waiting, unless waiting is no longer allowed', () => {

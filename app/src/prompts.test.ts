@@ -34,6 +34,7 @@ test('the move request names the current question, whether the answer is final, 
   const move = contentOf(moveMessages(session, context, 'it retries five times'), 1)
   assert.match(move, /# Current question \(q1, about w\.ts line 1: a\)/)
   assert.match(move, /^Final answer: not sure/m)
+  assert.match(move, /# Words of the code \(what they may be saying\)\n\(none\)/)
   assert.match(move, /# The developer's answer\nit retries five times$/)
   assert.match(contentOf(moveMessages(session, context, 'x', { final: true }), 1), /^Final answer: yes/m)
   assert.match(contentOf(summaryMessages(session, context), 1), /- q1 \(w\.ts line 1, a\): a\?/)

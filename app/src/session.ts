@@ -27,12 +27,13 @@ type NewSession = {
   lang: Lang
   /** at least one question: checkPlan guarantees three */
   plan: [PlanQuestion, ...PlanQuestion[]]
+  vocabulary?: string[]
   headCommit?: string | null
   now: number
 }
 
 /** A new session: the opening words, then the first planned question. */
-export function newSession({ id, accountId, repoUuid, prId, lang, plan, headCommit = null, now }: NewSession): Session {
+export function newSession({ id, accountId, repoUuid, prId, lang, plan, vocabulary = [], headCommit = null, now }: NewSession): Session {
   return {
     id,
     accountId,
@@ -41,6 +42,7 @@ export function newSession({ id, accountId, repoUuid, prId, lang, plan, headComm
     headCommit,
     lang,
     plan,
+    vocabulary,
     status: 'asking',
     current: 0,
     followUps: 0,

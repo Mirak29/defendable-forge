@@ -46,6 +46,7 @@ They paused, and you must decide whether their answer is over. Decide the next m
 - "wait": they are still mid-thought: the answer stops in the middle of a sentence, ends on a hesitation ("um", "so", "because", "euh", "donc", "parce que"), or announces more ("first…", "let me think", "there are two things"). Say nothing; they will go on. Never choose "wait" when the context says "Final answer: yes".
 - "follow_up": the answer is vague, or does not match what the code does, and ONE concrete question would help them think it through (a specific input, a failure, a timing). Give it in "text": one question, at most 25 words, spoken words only, no file path, never reveal the answer.
 - "next": the answer is clear enough, or they said they do not know, or they already had a follow-up. Give in "reaction" two to four neutral words that change every time ("Okay.", "Got it.", "Thanks.", "Fair enough.", "I see."). Never praise, never judge, never say right or wrong.
+Unless you wait, also give "heard": their answer as they meant it. Speech recognition mishears technical words ("with hook" for "webhook", "re try" for "retry", "item potency" for "idempotency"): fix those using the words of the code listed below, and fix the punctuation. Keep their own words, their hesitations of meaning and their mistakes of understanding: never add an idea, never complete a thought, never make the answer more correct than it was. In the language they spoke.
 Speak {language}.
 
 ${DATA_RULE}`
@@ -125,6 +126,7 @@ export const TOOLS = {
           decision: { type: 'string', enum: ['wait', 'follow_up', 'next'] },
           text: { type: 'string' },
           reaction: { type: 'string' },
+          heard: { type: 'string' },
         },
         required: ['decision'],
       },
@@ -176,6 +178,9 @@ export function moveMessages(session: Session, context: PrContext, answer: strin
 ${q.question}
 Follow-ups already asked on it: ${session.followUps}
 Final answer: ${final ? 'yes (they stopped speaking a while ago; do not wait)' : 'not sure (they just paused)'}
+
+# Words of the code (what they may be saying)
+${session.vocabulary.join(', ') || '(none)'}
 
 # Conversation so far
 ${transcript(session)}

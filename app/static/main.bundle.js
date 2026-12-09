@@ -6145,6 +6145,17 @@ var SPEECH_LANG = { en: "en-US", fr: "fr-FR" };
 var speechWindow = window;
 var RecognitionImpl = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
 var canListen = Boolean(RecognitionImpl);
+var BOOST = 3;
+var biasing = Boolean(speechWindow.SpeechRecognitionPhrase);
+function biasTowards(rec, terms) {
+  const Phrase = speechWindow.SpeechRecognitionPhrase;
+  if (!biasing || !Phrase || !terms.length) return;
+  try {
+    rec.phrases = terms.map((term) => new Phrase(term, BOOST));
+  } catch {
+    biasing = false;
+  }
+}
 var voices = [];
 var loadVoices = () => voices = speechSynthesis.getVoices();
 loadVoices();
@@ -6193,7 +6204,7 @@ var stopSpeaking = () => {
   speechSynthesis.cancel();
   queue = [];
 };
-function listen(lang, onText, onError) {
+function listen(lang, onText, onError, vocabulary = []) {
   if (!RecognitionImpl) throw new Error("This browser cannot recognize speech.");
   const Impl = RecognitionImpl;
   let finished = "";
@@ -6205,6 +6216,7 @@ function listen(lang, onText, onError) {
     current.lang = SPEECH_LANG[lang];
     current.continuous = false;
     current.interimResults = true;
+    biasTowards(current, vocabulary);
     current.onresult = (event) => {
       let interim = "";
       for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -6217,6 +6229,10 @@ function listen(lang, onText, onError) {
     };
     current.onerror = (event) => {
       if (event.error === "no-speech" || event.error === "aborted") return;
+      if (event.error === "phrases-not-supported") {
+        biasing = false;
+        return;
+      }
       active = false;
       onError(event.error);
     };
@@ -6294,7 +6310,8 @@ function startListening() {
     (error) => {
       stopListening();
       set({ voice: "paused", error: `Microphone: ${error}. You can type your answer instead.` });
-    }
+    },
+    session.vocabulary
   );
   silenceTimer = setInterval(() => {
     if (judging || state.busy) return;

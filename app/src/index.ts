@@ -8,7 +8,8 @@ import { kvs } from '@forge/kvs'
 import { gatherContext, type Get } from './pr-context'
 import { changedFiles } from './diff'
 import { MODELS, TOOLS, planMessages, moveMessages, summaryMessages, type ChatMessage } from './prompts'
-import { toolArguments, checkPlan, checkMove, checkSummary } from './llm-output'
+import { toolArguments, checkPlan, checkMove, checkSummary, checkHeard } from './llm-output'
+import { vocabularyOf } from './vocabulary'
 import { newSession, applyMove } from './session'
 import { sessionKey, contextKey } from './store'
 import type { Lang, PrContext, Reply, Session, SessionView, Where } from './types'
@@ -79,6 +80,7 @@ function view(session: Session | undefined | null): SessionView | null {
     asked: Math.min(session.current + 1, session.plan.length),
     total: session.plan.length,
     summary: session.summary,
+    vocabulary: session.vocabulary ?? [],
   }
 }
 
@@ -125,6 +127,7 @@ resolver.define(
       prId: where.prId,
       lang,
       plan,
+      vocabulary: vocabularyOf(pr.diff, pr.title),
       headCommit: pr.headCommit,
       now: Date.now(),
     })
@@ -153,7 +156,9 @@ resolver.define(
     const raw = await askTool(MODELS.move, moveMessages(session, pr, answer, { final }), TOOLS.move, 1000)
     const move = checkMove(raw, { final })
     if (move.decision === 'wait') return { wait: true }
-    await kvs.set(sessionKey(where), { ...session, pending: { turns: session.turns.length, answer, move } })
+    // The transcript as they meant it (misheard technical words fixed).
+    const heard = checkHeard(answer, raw.heard)
+    await kvs.set(sessionKey(where), { ...session, pending: { turns: session.turns.length, answer, heard, move } })
     return { ready: true }
   }),
 )
@@ -170,7 +175,7 @@ resolver.define(
       return { session: view(session), stale: true }
     }
     const { pending: _, ...rest } = session
-    const updated = applyMove(rest, pending.answer, pending.move, Date.now())
+    const updated = applyMove(rest, pending.heard ?? pending.answer, pending.move, Date.now())
     await kvs.set(sessionKey(where), updated)
     return { session: view(updated) }
   }),

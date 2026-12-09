@@ -14,13 +14,33 @@ type Recognition = {
   onresult: ((event: RecognitionEvent) => void) | null
   onerror: ((event: { error: string }) => void) | null
   onend: (() => void) | null
+  /** contextual biasing: words to hear more readily (experimental, Chrome) */
+  phrases?: unknown[]
   start(): void
   stop(): void
 }
 type RecognitionClass = new () => Recognition
-const speechWindow = window as unknown as { SpeechRecognition?: RecognitionClass; webkitSpeechRecognition?: RecognitionClass }
+type PhraseClass = new (phrase: string, boost: number) => unknown
+const speechWindow = window as unknown as {
+  SpeechRecognition?: RecognitionClass
+  webkitSpeechRecognition?: RecognitionClass
+  SpeechRecognitionPhrase?: PhraseClass
+}
 const RecognitionImpl = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition
 export const canListen = Boolean(RecognitionImpl)
+
+// Contextual biasing, until the browser says it does not support it.
+const BOOST = 3
+let biasing = Boolean(speechWindow.SpeechRecognitionPhrase)
+function biasTowards(rec: Recognition, terms: string[]) {
+  const Phrase = speechWindow.SpeechRecognitionPhrase
+  if (!biasing || !Phrase || !terms.length) return
+  try {
+    rec.phrases = terms.map((term) => new Phrase(term, BOOST))
+  } catch {
+    biasing = false
+  }
+}
 
 type VoiceLike = Pick<SpeechSynthesisVoice, 'name' | 'lang' | 'localService'>
 
@@ -105,7 +125,12 @@ export type Listener = { stop(): void }
  * time (its most accurate mode); each time it ends, listening starts again
  * and the phrases add up. onText receives the whole text so far.
  */
-export function listen(lang: Lang, onText: (text: string) => void, onError: (error: string) => void): Listener {
+export function listen(
+  lang: Lang,
+  onText: (text: string) => void,
+  onError: (error: string) => void,
+  vocabulary: string[] = [],
+): Listener {
   if (!RecognitionImpl) throw new Error('This browser cannot recognize speech.')
   const Impl = RecognitionImpl
   let finished = ''
@@ -118,6 +143,7 @@ export function listen(lang: Lang, onText: (text: string) => void, onError: (err
     current.lang = SPEECH_LANG[lang]
     current.continuous = false
     current.interimResults = true
+    biasTowards(current, vocabulary)
     current.onresult = (event) => {
       let interim = ''
       for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -130,6 +156,11 @@ export function listen(lang: Lang, onText: (text: string) => void, onError: (err
     }
     current.onerror = (event) => {
       if (event.error === 'no-speech' || event.error === 'aborted') return
+      // This browser does not bias online recognition: listen without it.
+      if (event.error === 'phrases-not-supported') {
+        biasing = false
+        return
+      }
       active = false
       onError(event.error)
     }

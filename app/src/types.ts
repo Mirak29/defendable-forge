@@ -60,14 +60,19 @@ export type Session = {
   headCommit: string | null
   lang: Lang
   plan: PlanQuestion[]
+  /** spoken words of the code: they bias the speech recognition and help correct it */
+  vocabulary: string[]
   status: 'asking' | 'summarizing' | 'done'
   /** index of the question being asked; plan.length once all are asked */
   current: number
   followUps: number
   turns: Turn[]
   summary: Summary | null
-  /** a move prepared at a pause, applied by commit if nothing was said since */
-  pending?: { turns: number; answer: string; move: Move }
+  /**
+   * A move prepared at a pause, applied by commit if nothing was said since.
+   * `answer` is the transcript the panel sent; `heard` the corrected answer kept.
+   */
+  pending?: { turns: number; answer: string; heard: string; move: Move }
   createdAt: number
   updatedAt: number
 }
@@ -81,6 +86,7 @@ export type SessionView = {
   asked: number
   total: number
   summary: Summary | null
+  vocabulary: string[]
 }
 
 /** What every resolver answers the panel. */
