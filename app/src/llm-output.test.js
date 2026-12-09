@@ -40,6 +40,11 @@ test('a question on a file outside the diff is dropped, a wrong line is cleared'
   assert.deepEqual(plan.map((p) => [p.topic, p.line]), [['a', null], ['c', 9], ['d', 21]])
 })
 
+test('a developer still mid-thought means waiting, unless waiting is no longer allowed', () => {
+  assert.deepEqual(checkMove({ decision: 'wait' }), { decision: 'wait' })
+  assert.deepEqual(checkMove({ decision: 'wait' }, { final: true }), { decision: 'next', reaction: '' })
+})
+
 test('a move is follow_up with text, or next with a reaction', () => {
   assert.deepEqual(checkMove({ decision: 'follow_up', text: 'Why?' }), { decision: 'follow_up', text: 'Why?' })
   assert.deepEqual(checkMove({ decision: 'next', reaction: 'Okay.' }), { decision: 'next', reaction: 'Okay.' })

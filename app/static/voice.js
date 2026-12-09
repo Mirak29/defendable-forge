@@ -50,13 +50,25 @@ export function speak(text, lang) {
     return utterance
   })
   if (!queue.length) return Promise.resolve()
+  const mine = queue
   const done = new Promise((resolve) => {
-    const last = queue.at(-1)
-    last.onend = resolve
-    queue.forEach((u) => (u.onerror = resolve))
+    // Every sentence ends (or fails) on its own; only when all of them are
+    // over is the turn said. One failed sentence never cuts the others.
+    let left = mine.length
+    const over = () => --left === 0 && resolve()
+    mine.forEach((u) => {
+      u.onend = over
+      u.onerror = (event) => (event.error === 'interrupted' || event.error === 'canceled' ? resolve() : over())
+    })
   })
-  queue.forEach((u) => speechSynthesis.speak(u))
-  return done
+  // Chrome pauses long speech after about 15 s: nudging it keeps it going.
+  const keepAlive = setInterval(() => {
+    if (!speechSynthesis.speaking) return
+    speechSynthesis.pause()
+    speechSynthesis.resume()
+  }, 10_000)
+  mine.forEach((u) => speechSynthesis.speak(u))
+  return done.finally(() => clearInterval(keepAlive))
 }
 
 export const stopSpeaking = () => {

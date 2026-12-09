@@ -39,7 +39,8 @@ ${DATA_RULE}`
 
 export const INTERVIEWER = `You lead a short spoken conversation in which a developer explains their own pull request. Their answer reaches you as a speech transcript: expect recognition mistakes and missing punctuation, and guess what they mean.
 
-Decide the next move for the current question:
+They paused, and you must decide whether their answer is over. Decide the next move for the current question:
+- "wait": they are still mid-thought: the answer stops in the middle of a sentence, ends on a hesitation ("um", "so", "because", "euh", "donc", "parce que"), or announces more ("first…", "let me think", "there are two things"). Say nothing; they will go on. Never choose "wait" when the context says "Final answer: yes".
 - "follow_up": the answer is vague, or does not match what the code does, and ONE concrete question would help them think it through (a specific input, a failure, a timing). Give it in "text": one question, at most 25 words, spoken words only, no file path, never reveal the answer.
 - "next": the answer is clear enough, or they said they do not know, or they already had a follow-up. Give in "reaction" two to four neutral words that change every time ("Okay.", "Got it.", "Thanks.", "Fair enough.", "I see."). Never praise, never judge, never say right or wrong.
 Speak {language}.
@@ -118,7 +119,7 @@ export const TOOLS = {
       parameters: {
         type: 'object',
         properties: {
-          decision: { type: 'string', enum: ['follow_up', 'next'] },
+          decision: { type: 'string', enum: ['wait', 'follow_up', 'next'] },
           text: { type: 'string' },
           reaction: { type: 'string' },
         },
@@ -159,7 +160,7 @@ const transcript = (session) =>
   session.turns.map((t) => `${t.role === 'ai' ? 'Interviewer' : 'Developer'} [${t.questionId ?? '-'}]: ${t.text}`).join('\n')
 
 /** Messages asking for the next move after the developer's latest answer. */
-export function moveMessages(session, context, answer) {
+export function moveMessages(session, context, answer, { final = false } = {}) {
   const q = session.plan[session.current]
   return [
     { role: 'system', content: withLanguage(INTERVIEWER, session.lang) },
@@ -170,6 +171,7 @@ export function moveMessages(session, context, answer) {
 # Current question (${q.id}, about ${q.file} line ${q.line ?? '?'}: ${q.topic})
 ${q.question}
 Follow-ups already asked on it: ${session.followUps}
+Final answer: ${final ? 'yes (they stopped speaking a while ago; do not wait)' : 'not sure (they just paused)'}
 
 # Conversation so far
 ${transcript(session)}

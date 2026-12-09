@@ -1,18 +1,29 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { endOfAnswer, SILENCE_MS, MIN_WORDS } from '../static/turn-taking.js'
+import { pauseToCheck, PAUSE_MS, HESITATION_PAUSE_MS, MAX_WAIT_MS, MIN_WORDS } from '../static/turn-taking.js'
 
-test('an answer ends after a silence long enough, once it has a few words', () => {
-  assert.equal(endOfAnswer({ text: 'it retries five times', lastSpeechAt: 0, now: SILENCE_MS }), true)
-  assert.equal(endOfAnswer({ text: 'it retries five times', lastSpeechAt: 0, now: SILENCE_MS - 1 }), false)
+const at = (text, silentFor, waitedFor = 0) => pauseToCheck({ text, lastSpeechAt: 0, now: silentFor, waitingSince: waitedFor ? -waitedFor + silentFor : null })
+
+test('a short pause after a few words is worth asking whether the answer is over', () => {
+  assert.equal(at('it retries five times', PAUSE_MS), 'check')
+  assert.equal(at('it retries five times', PAUSE_MS - 1), null)
 })
 
-test('a word or two is not an answer yet: silence does not send it', () => {
-  const short = Array.from({ length: MIN_WORDS - 1 }, () => 'um').join(' ')
-  assert.equal(endOfAnswer({ text: short, lastSpeechAt: 0, now: 60_000 }), false)
-  assert.equal(endOfAnswer({ text: '', lastSpeechAt: 0, now: 60_000 }), false)
+test('a word or two is not an answer yet', () => {
+  const short = Array.from({ length: MIN_WORDS - 1 }, () => 'it').join(' ')
+  assert.equal(at(short, 60_000), null)
+  assert.equal(at('   it    retries   ', 60_000), null)
 })
 
-test('extra spaces do not count as words', () => {
-  assert.equal(endOfAnswer({ text: '   it    retries   ', lastSpeechAt: 0, now: 60_000 }), false)
+test('ending on a hesitation needs a longer pause, in English and French', () => {
+  for (const text of ['it retries because', 'it retries um', 'ça renvoie la requête euh', 'parce que le webhook donc']) {
+    assert.equal(at(text, PAUSE_MS), null, text)
+    assert.equal(at(text, HESITATION_PAUSE_MS), 'check', text)
+  }
+})
+
+test('after the model said "still thinking", a long silence ends the answer anyway', () => {
+  const waiting = { text: 'it retries because', lastSpeechAt: 0, now: MAX_WAIT_MS, waitingSince: 0 }
+  assert.equal(pauseToCheck(waiting), 'final')
+  assert.equal(pauseToCheck({ ...waiting, now: MAX_WAIT_MS - 1 }), null)
 })

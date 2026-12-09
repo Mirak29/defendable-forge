@@ -34,8 +34,12 @@ export function checkPlan(raw, files) {
   return kept
 }
 
-/** The interviewer's move; anything unclear means moving on. */
-export function checkMove(raw) {
+/**
+ * The interviewer's move; anything unclear means moving on. "wait" (the
+ * developer is still mid-thought) is only allowed while the answer is not final.
+ */
+export function checkMove(raw, { final = false } = {}) {
+  if (raw?.decision === 'wait' && !final) return { decision: 'wait' }
   if (raw?.decision === 'follow_up' && text(raw.text)) return { decision: 'follow_up', text: text(raw.text) }
   return { decision: 'next', reaction: text(raw?.reaction) }
 }

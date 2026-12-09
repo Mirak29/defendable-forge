@@ -98,19 +98,41 @@ resolver.define(
   }),
 )
 
+// Turn-taking, as Oracle did it in Defendable 1.0: at a pause the next move
+// is prepared ("think") but not yet applied. If the developer starts
+// speaking again meanwhile, the panel drops it and the answer goes on; if
+// not, "commit" applies exactly the move prepared for exactly that answer.
 resolver.define(
-  'session:answer',
+  'session:think',
   safely(async ({ payload, context }) => {
     const where = whereFrom(context)
     const session = await kvs.get(sessionKey(where))
     if (!session || session.status !== 'asking') return { session: view(session) }
-    // The same answer sent twice (double click, retry) is applied once.
     if (payload?.turns !== session.turns.length) return { session: view(session) }
     const answer = String(payload?.text ?? '').trim().slice(0, MAX_ANSWER_CHARS)
     if (!answer) return { error: 'Say or type an answer first.' }
+    const final = payload?.final === true
     const pr = await kvs.get(contextKey(where))
-    const move = checkMove(await askTool(MODELS.move, moveMessages(session, pr, answer), TOOLS.move, 1000))
-    const updated = applyMove(session, answer, move, Date.now())
+    const raw = await askTool(MODELS.move, moveMessages(session, pr, answer, { final }), TOOLS.move, 1000)
+    const move = checkMove(raw, { final })
+    if (move.decision === 'wait') return { wait: true }
+    await kvs.set(sessionKey(where), { ...session, pending: { turns: session.turns.length, answer, move } })
+    return { ready: true }
+  }),
+)
+
+resolver.define(
+  'session:commit',
+  safely(async ({ payload, context }) => {
+    const where = whereFrom(context)
+    const session = await kvs.get(sessionKey(where))
+    const pending = session?.pending
+    // Applied once, and only for the answer it was prepared for.
+    if (!pending || pending.turns !== session.turns.length || pending.answer !== String(payload?.text ?? '').trim().slice(0, MAX_ANSWER_CHARS)) {
+      return { session: view(session), stale: true }
+    }
+    const { pending: _, ...rest } = session
+    const updated = applyMove(rest, pending.answer, pending.move, Date.now())
     await kvs.set(sessionKey(where), updated)
     return { session: view(updated) }
   }),

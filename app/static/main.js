@@ -3,7 +3,7 @@
 // a few seconds of silence after the answer sends it.
 import { invoke, view } from '@forge/bridge'
 import { canListen, listen, speak, stopSpeaking } from './voice.js'
-import { endOfAnswer } from './turn-taking.js'
+import { pauseToCheck } from './turn-taking.js'
 
 const STATUS_LABEL = {
   en: { clear: 'Clear', recheck: 'Worth a second look', not_discussed: 'Not discussed' },
@@ -25,6 +25,10 @@ const app = document.getElementById('app')
 let listener = null
 let lastSpeechAt = 0
 let silenceTimer = null
+// The model said "still thinking" at this time (null: it did not).
+let waitingSince = null
+// A pause is being judged by the model: { text, askedAt }.
+let judging = null
 
 const escape = (text) =>
   String(text ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
@@ -41,6 +45,8 @@ function stopListening() {
   listener = null
   clearInterval(silenceTimer)
   silenceTimer = null
+  waitingSince = null
+  judging = null
 }
 
 function startListening() {
@@ -53,6 +59,7 @@ function startListening() {
     (text) => {
       state.draft = text
       lastSpeechAt = Date.now()
+      waitingSince = null // they went on: the earlier "still thinking" is over
       const box = document.getElementById('draft')
       if (box) box.value = text
     },
@@ -61,11 +68,41 @@ function startListening() {
       set({ voice: 'paused', error: `Microphone: ${error}. You can type your answer instead.` })
     },
   )
-  // Checks the silence a few times a second; sends when the answer is over.
+  // A few times a second: is this pause worth asking the model about?
   silenceTimer = setInterval(() => {
-    if (endOfAnswer({ text: state.draft, lastSpeechAt, now: Date.now() })) send()
+    if (judging || state.busy) return
+    const verdict = pauseToCheck({ text: state.draft, lastSpeechAt, now: Date.now(), waitingSince })
+    if (verdict) judge(verdict === 'final')
   }, 250)
   set({ voice: 'listening' })
+}
+
+// Asks the model whether the answer is over, while still listening.
+async function judge(final) {
+  const text = state.draft
+  const turns = state.session.turns.length
+  judging = { text, askedAt: Date.now() }
+  let result
+  try {
+    result = await invoke('session:think', { text, turns, final })
+  } catch (error) {
+    result = { error: String(error?.message ?? error) }
+  }
+  const spokeMeanwhile = lastSpeechAt > judging.askedAt || state.draft !== text
+  judging = null
+  if (result?.error) return set({ error: result.error })
+  if (result?.wait) {
+    waitingSince ??= Date.now()
+    return
+  }
+  // They took up the thread while the model was thinking: the answer goes on.
+  if (spokeMeanwhile || !listener) return
+  if (result?.ready) commit(text)
+  else if (result?.session) set({ session: result.session })
+}
+
+function commit(text) {
+  call('session:commit', { text }, 'answer')
 }
 
 // Reads the interviewer's turn aloud, then listens for the answer.
@@ -105,9 +142,18 @@ function afterUpdate() {
   if (s.status === 'summarizing' && !state.busy) call('session:summarize', {}, 'summary')
 }
 
-function send() {
-  if (!state.draft.trim() || state.busy) return
-  call('session:answer', { text: state.draft, turns: state.session.turns.length }, 'answer')
+// "Send now" or a typed answer: final at once, no waiting.
+async function send() {
+  const text = state.draft.trim()
+  if (!text || state.busy) return
+  stopListening()
+  set({ busy: 'answer', error: '' })
+  const result = await invoke('session:think', { text, turns: state.session.turns.length, final: true }).catch((e) => ({
+    error: String(e?.message ?? e),
+  }))
+  set({ busy: '' })
+  if (result?.error) return set({ error: result.error, voice: 'paused' })
+  if (result?.ready) commit(text)
 }
 
 const actions = {

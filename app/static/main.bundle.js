@@ -6168,13 +6168,22 @@ function speak(text, lang) {
     return utterance;
   });
   if (!queue.length) return Promise.resolve();
+  const mine = queue;
   const done = new Promise((resolve) => {
-    const last = queue.at(-1);
-    last.onend = resolve;
-    queue.forEach((u) => u.onerror = resolve);
+    let left = mine.length;
+    const over = () => --left === 0 && resolve();
+    mine.forEach((u) => {
+      u.onend = over;
+      u.onerror = (event) => event.error === "interrupted" || event.error === "canceled" ? resolve() : over();
+    });
   });
-  queue.forEach((u) => speechSynthesis.speak(u));
-  return done;
+  const keepAlive = setInterval(() => {
+    if (!speechSynthesis.speaking) return;
+    speechSynthesis.pause();
+    speechSynthesis.resume();
+  }, 1e4);
+  mine.forEach((u) => speechSynthesis.speak(u));
+  return done.finally(() => clearInterval(keepAlive));
 }
 var stopSpeaking = () => {
   speechSynthesis.cancel();
@@ -6216,11 +6225,18 @@ function listen(lang, onText, onError) {
 }
 
 // static/turn-taking.js
-var SILENCE_MS = 2500;
+var PAUSE_MS = 1300;
+var HESITATION_PAUSE_MS = 3500;
+var MAX_WAIT_MS = 8e3;
 var MIN_WORDS = 3;
+var HESITATIONS = /\b(um+|uh+|erm|hmm+|so|and|but|because|like|then|if|when|which|that|euh+|heu+|bah|ben|donc|et|mais|parce que|alors|du coup|en fait|si|quand|qui|que)$/i;
 var words = (text) => String(text).trim().split(/\s+/).filter(Boolean).length;
-function endOfAnswer({ text, lastSpeechAt: lastSpeechAt2, now }) {
-  return words(text) >= MIN_WORDS && now - lastSpeechAt2 >= SILENCE_MS;
+function pauseToCheck({ text, lastSpeechAt: lastSpeechAt2, now, waitingSince: waitingSince2 = null }) {
+  if (words(text) < MIN_WORDS) return null;
+  const silent = now - lastSpeechAt2;
+  if (waitingSince2 !== null) return now - waitingSince2 >= MAX_WAIT_MS ? "final" : null;
+  const needed = HESITATIONS.test(String(text).trim().replace(/[.,!?…]+$/, "")) ? HESITATION_PAUSE_MS : PAUSE_MS;
+  return silent >= needed ? "check" : null;
 }
 
 // static/main.js
@@ -6242,6 +6258,8 @@ var app = document.getElementById("app");
 var listener = null;
 var lastSpeechAt = 0;
 var silenceTimer = null;
+var waitingSince = null;
+var judging = null;
 var escape = (text) => String(text ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 function set(patch) {
   Object.assign(state, patch);
@@ -6252,6 +6270,8 @@ function stopListening() {
   listener = null;
   clearInterval(silenceTimer);
   silenceTimer = null;
+  waitingSince = null;
+  judging = null;
 }
 function startListening() {
   if (!canListen || state.session?.status !== "asking") return;
@@ -6263,6 +6283,7 @@ function startListening() {
     (text) => {
       state.draft = text;
       lastSpeechAt = Date.now();
+      waitingSince = null;
       const box = document.getElementById("draft");
       if (box) box.value = text;
     },
@@ -6272,9 +6293,35 @@ function startListening() {
     }
   );
   silenceTimer = setInterval(() => {
-    if (endOfAnswer({ text: state.draft, lastSpeechAt, now: Date.now() })) send();
+    if (judging || state.busy) return;
+    const verdict = pauseToCheck({ text: state.draft, lastSpeechAt, now: Date.now(), waitingSince });
+    if (verdict) judge(verdict === "final");
   }, 250);
   set({ voice: "listening" });
+}
+async function judge(final) {
+  const text = state.draft;
+  const turns = state.session.turns.length;
+  judging = { text, askedAt: Date.now() };
+  let result;
+  try {
+    result = await (0, import_bridge.invoke)("session:think", { text, turns, final });
+  } catch (error) {
+    result = { error: String(error?.message ?? error) };
+  }
+  const spokeMeanwhile = lastSpeechAt > judging.askedAt || state.draft !== text;
+  judging = null;
+  if (result?.error) return set({ error: result.error });
+  if (result?.wait) {
+    waitingSince ??= Date.now();
+    return;
+  }
+  if (spokeMeanwhile || !listener) return;
+  if (result?.ready) commit(text);
+  else if (result?.session) set({ session: result.session });
+}
+function commit(text) {
+  call("session:commit", { text }, "answer");
 }
 async function sayThenListen(text) {
   stopListening();
@@ -6306,9 +6353,17 @@ function afterUpdate() {
   }
   if (s.status === "summarizing" && !state.busy) call("session:summarize", {}, "summary");
 }
-function send() {
-  if (!state.draft.trim() || state.busy) return;
-  call("session:answer", { text: state.draft, turns: state.session.turns.length }, "answer");
+async function send() {
+  const text = state.draft.trim();
+  if (!text || state.busy) return;
+  stopListening();
+  set({ busy: "answer", error: "" });
+  const result = await (0, import_bridge.invoke)("session:think", { text, turns: state.session.turns.length, final: true }).catch((e) => ({
+    error: String(e?.message ?? e)
+  }));
+  set({ busy: "" });
+  if (result?.error) return set({ error: result.error, voice: "paused" });
+  if (result?.ready) commit(text);
 }
 var actions = {
   start: () => call("session:start", { lang: state.lang }, "plan"),
