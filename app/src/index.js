@@ -3,12 +3,8 @@
 import Resolver from '@forge/resolver'
 import api, { route } from '@forge/api'
 import { chat } from '@forge/llm'
-import { readAssetPart } from './assets.js'
 
 const resolver = new Resolver()
-
-// Speech model files for the panel, chunk by chunk (see assets.js).
-resolver.define('asset', ({ payload }) => readAssetPart(payload?.name, payload?.part))
 
 // Reads the pull request diff as the app, and reports status, size and time.
 async function readDiff(workspaceId, repoUuid, prId) {

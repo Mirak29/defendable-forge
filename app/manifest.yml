@@ -2,11 +2,6 @@ permissions:
   scopes:
     - read:pullrequest:bitbucket
     - read:repository:bitbucket
-  content:
-    scripts:
-      # WebAssembly compilation for the in-browser speech model (Whisper).
-      - 'unsafe-eval'
-      - 'blob:'
 modules:
   bitbucket:repoPullRequestOverviewPanel:
     - key: defendable-panel
@@ -27,10 +22,6 @@ resources:
 app:
   runtime:
     name: nodejs24.x
-    memoryMB: 512
+    memoryMB: 256
     architecture: arm64
-  package:
-    # The speech model ships with the server code, not the UI resources.
-    extraFiles:
-      - model/**
   id: ari:cloud:ecosystem::app/c4177572-db13-4764-b7dd-6a9078778860
