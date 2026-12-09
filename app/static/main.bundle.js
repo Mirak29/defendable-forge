@@ -3600,7 +3600,7 @@ var require_iframeResizer_contentWindow = __commonJS({
         log('HTML & body height set to "auto"');
       }
       function manageTriggerEvent(options2) {
-        var listener = {
+        var listener2 = {
           add: function(eventName) {
             function handleEvent() {
               sendSize(options2.eventName, options2.eventType);
@@ -3616,9 +3616,9 @@ var require_iframeResizer_contentWindow = __commonJS({
         };
         if (options2.eventNames && Array.prototype.map) {
           options2.eventName = options2.eventNames[0];
-          options2.eventNames.map(listener[options2.method]);
+          options2.eventNames.map(listener2[options2.method]);
         } else {
-          listener[options2.method](options2.eventName);
+          listener2[options2.method](options2.eventName);
         }
         log(
           capitalizeFirstLetter(options2.method) + " event listener: " + options2.eventType
@@ -6167,7 +6167,14 @@ function speak(text, lang) {
     if (voice) utterance.voice = voice;
     return utterance;
   });
+  if (!queue.length) return Promise.resolve();
+  const done = new Promise((resolve) => {
+    const last = queue.at(-1);
+    last.onend = resolve;
+    queue.forEach((u) => u.onerror = resolve);
+  });
   queue.forEach((u) => speechSynthesis.speak(u));
+  return done;
 }
 var stopSpeaking = () => {
   speechSynthesis.cancel();
@@ -6208,62 +6215,111 @@ function listen(lang, onText, onError) {
   };
 }
 
+// static/turn-taking.js
+var SILENCE_MS = 2500;
+var MIN_WORDS = 3;
+var words = (text) => String(text).trim().split(/\s+/).filter(Boolean).length;
+function endOfAnswer({ text, lastSpeechAt: lastSpeechAt2, now }) {
+  return words(text) >= MIN_WORDS && now - lastSpeechAt2 >= SILENCE_MS;
+}
+
 // static/main.js
 var STATUS_LABEL = {
   en: { clear: "Clear", recheck: "Worth a second look", not_discussed: "Not discussed" },
   fr: { clear: "Clair", recheck: "\xC0 revoir", not_discussed: "Non abord\xE9" }
 };
-var state = { session: null, busy: "", error: "", draft: "", listening: null, lang: "en", spokenTurns: 0 };
+var state = {
+  session: null,
+  busy: "",
+  error: "",
+  draft: "",
+  lang: "en",
+  // 'idle' | 'speaking' | 'listening' | 'paused'
+  voice: "idle",
+  spokenTurns: 0
+};
 var app = document.getElementById("app");
+var listener = null;
+var lastSpeechAt = 0;
+var silenceTimer = null;
 var escape = (text) => String(text ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 function set(patch) {
   Object.assign(state, patch);
   render();
+}
+function stopListening() {
+  listener?.stop();
+  listener = null;
+  clearInterval(silenceTimer);
+  silenceTimer = null;
+}
+function startListening() {
+  if (!canListen || state.session?.status !== "asking") return;
+  stopSpeaking();
+  stopListening();
+  lastSpeechAt = Date.now();
+  listener = listen(
+    state.session.lang,
+    (text) => {
+      state.draft = text;
+      lastSpeechAt = Date.now();
+      const box = document.getElementById("draft");
+      if (box) box.value = text;
+    },
+    (error) => {
+      stopListening();
+      set({ voice: "paused", error: `Microphone: ${error}. You can type your answer instead.` });
+    }
+  );
+  silenceTimer = setInterval(() => {
+    if (endOfAnswer({ text: state.draft, lastSpeechAt, now: Date.now() })) send();
+  }, 250);
+  set({ voice: "listening" });
+}
+async function sayThenListen(text) {
+  stopListening();
+  set({ voice: "speaking" });
+  await speak(text, state.session.lang);
+  if (state.voice !== "speaking") return;
+  if (state.session?.status === "asking") startListening();
+  else set({ voice: "idle" });
 }
 async function call(name, payload, busy) {
   stopListening();
   set({ busy, error: "" });
   try {
     const result = await (0, import_bridge.invoke)(name, payload);
-    if (result?.error) return set({ busy: "", error: result.error });
+    if (result?.error) return set({ busy: "", error: result.error, voice: "paused" });
     set({ busy: "", session: result.session, draft: "" });
     afterUpdate();
   } catch (error) {
-    set({ busy: "", error: String(error?.message ?? error) });
+    set({ busy: "", error: String(error?.message ?? error), voice: "paused" });
   }
 }
 function afterUpdate() {
   const s = state.session;
   if (!s) return;
   if (s.turns.length > state.spokenTurns) {
-    const last = s.turns.at(-1);
-    if (last.role === "ai") speak(last.text, s.lang);
     state.spokenTurns = s.turns.length;
+    const last = s.turns.at(-1);
+    if (last.role === "ai") sayThenListen(last.text);
   }
   if (s.status === "summarizing" && !state.busy) call("session:summarize", {}, "summary");
 }
-function startListening() {
-  stopSpeaking();
-  const handle = listen(
-    state.session.lang,
-    (text) => {
-      state.draft = text;
-      const box = document.getElementById("draft");
-      if (box) box.value = text;
-    },
-    (error) => set({ listening: null, error: `Microphone: ${error}. You can type your answer instead.` })
-  );
-  set({ listening: handle });
-}
-function stopListening() {
-  state.listening?.stop();
-  state.listening = null;
+function send() {
+  if (!state.draft.trim() || state.busy) return;
+  call("session:answer", { text: state.draft, turns: state.session.turns.length }, "answer");
 }
 var actions = {
   start: () => call("session:start", { lang: state.lang }, "plan"),
-  listen: () => state.listening ? (stopListening(), render()) : startListening(),
-  send: () => call("session:answer", { text: state.draft, turns: state.session.turns.length }, "answer"),
-  repeat: () => speak(state.session.turns.at(-1).text, state.session.lang),
+  send,
+  pause: () => {
+    stopListening();
+    stopSpeaking();
+    set({ voice: "paused" });
+  },
+  resume: () => startListening(),
+  repeat: () => sayThenListen(state.session.turns.at(-1).text),
   restart: () => {
     state.spokenTurns = 0;
     call("session:reset", {}, "reset");
@@ -6272,7 +6328,7 @@ var actions = {
 function introView() {
   return `
     <h2>Explain your pull request</h2>
-    <p>Two minutes, out loud, before you merge. A few questions about your own changes, then a private note on what to re-read.</p>
+    <p>Two minutes, out loud, before you merge. A short conversation about your own changes, then a private note on what to re-read.</p>
     <p class="muted">Only you see this conversation and its result. Your code stays in Atlassian; voice uses your browser's speech service, and you can type instead.</p>
     <div class="row">
       <label for="lang" class="muted">Language</label>
@@ -6280,24 +6336,30 @@ function introView() {
         <option value="en" ${state.lang === "en" ? "selected" : ""}>English</option>
         <option value="fr" ${state.lang === "fr" ? "selected" : ""}>Fran\xE7ais</option>
       </select>
-      <button class="primary" data-action="start" ${state.busy ? "disabled" : ""}>Start</button>
+      <button class="primary" data-action="start" ${state.busy ? "disabled" : ""}>Start the conversation</button>
     </div>`;
 }
+var VOICE_TEXT = {
+  speaking: "Speaking\u2026",
+  listening: "Listening \u2014 pause for a moment when you are done",
+  paused: "Paused",
+  idle: ""
+};
 function conversationView(s) {
   const last = s.turns.at(-1);
-  const listening = Boolean(state.listening);
   const history = s.turns.slice(0, -1).map((t) => `<p class="turn"><strong>${t.role === "ai" ? "Defendable" : "You"}:</strong> ${escape(t.text)}</p>`).join("");
+  const listening = state.voice === "listening";
+  const control = state.voice === "paused" || !canListen ? canListen ? '<button data-action="resume">Resume listening</button>' : "" : '<button data-action="pause">Pause</button>';
   return `
     <div class="progress">Question ${s.asked} of ${s.total}</div>
     <div class="question">${escape(last.text)}</div>
+    <p class="row muted">${listening ? '<span class="dot"></span>' : ""}${VOICE_TEXT[state.voice] ?? ""}</p>
+    <textarea id="draft" aria-label="Your answer" placeholder="${canListen ? "Your words appear here; you can also type" : "Type your answer"}">${escape(state.draft)}</textarea>
     <div class="row">
-      ${canListen ? `<button data-action="listen" class="${listening ? "listening" : ""}">${listening ? "Stop listening" : "Answer out loud"}</button>` : ""}
+      <button class="primary" data-action="send" ${state.busy ? "disabled" : ""}>Send now</button>
+      ${control}
       <button data-action="repeat">Repeat the question</button>
     </div>
-    <p></p>
-    <label for="draft" class="muted">${canListen ? "Your answer (you can correct it before sending)" : "Your answer"}</label>
-    <textarea id="draft" placeholder="${listening ? "Listening\u2026" : "Speak or type your answer"}">${escape(state.draft)}</textarea>
-    <div class="row"><button class="primary" data-action="send" ${state.busy ? "disabled" : ""}>Send</button></div>
     ${history ? `<details><summary class="muted">Conversation so far</summary>${history}</details>` : ""}`;
 }
 function summaryView(s) {
@@ -6329,7 +6391,7 @@ function render() {
   let body;
   if (!s) body = introView();
   else if (s.status === "done") body = summaryView(s);
-  else if (s.status === "summarizing") body = '<p class="muted">Writing your private summary\u2026</p>';
+  else if (s.status === "summarizing") body = `<div class="question">${escape(s.turns.at(-1).text)}</div>`;
   else body = conversationView(s);
   const busy = state.busy ? `<p class="row muted"><span class="spinner"></span>${BUSY_TEXT[state.busy]}</p>` : "";
   const error = state.error ? `<p class="error" role="alert">${escape(state.error)}</p>` : "";
@@ -6340,7 +6402,13 @@ app.addEventListener("click", (event) => {
   if (action && !state.busy) actions[action]();
 });
 app.addEventListener("input", (event) => {
-  if (event.target.id === "draft") state.draft = event.target.value;
+  if (event.target.id === "draft") {
+    state.draft = event.target.value;
+    if (listener) {
+      stopListening();
+      state.voice = "paused";
+    }
+  }
   if (event.target.id === "lang") state.lang = event.target.value;
 });
 app.addEventListener("change", (event) => {
@@ -6349,12 +6417,11 @@ app.addEventListener("change", (event) => {
 async function boot() {
   await import_bridge.view.theme.enable().catch(() => {
   });
-  render();
   set({ busy: "load" });
   const result = await (0, import_bridge.invoke)("session:get").catch((e) => ({ error: String(e) }));
   if (result?.error) return set({ busy: "", error: result.error });
   state.spokenTurns = result.session?.turns.length ?? 0;
-  set({ busy: "", session: result.session });
+  set({ busy: "", session: result.session, voice: result.session ? "paused" : "idle" });
   afterUpdate();
 }
 boot();

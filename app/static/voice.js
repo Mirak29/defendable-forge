@@ -36,7 +36,10 @@ export function splitSentences(text) {
   return String(text).match(/[^.!?…]+[.!?…]*\s*/g)?.map((s) => s.trim()).filter(Boolean) ?? []
 }
 
-/** Reads the text aloud, one sentence after the other. */
+/**
+ * Reads the text aloud, one sentence after the other. Resolves when the
+ * last sentence has been said, or when speech is stopped or fails.
+ */
 export function speak(text, lang) {
   speechSynthesis.cancel()
   const voice = pickVoice(lang)
@@ -46,7 +49,14 @@ export function speak(text, lang) {
     if (voice) utterance.voice = voice
     return utterance
   })
+  if (!queue.length) return Promise.resolve()
+  const done = new Promise((resolve) => {
+    const last = queue.at(-1)
+    last.onend = resolve
+    queue.forEach((u) => (u.onerror = resolve))
+  })
   queue.forEach((u) => speechSynthesis.speak(u))
+  return done
 }
 
 export const stopSpeaking = () => {
