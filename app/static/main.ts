@@ -4,7 +4,6 @@
 import { invoke, view } from '@forge/bridge'
 import { canListen, listen, speak, stopSpeaking, type Listener } from './voice'
 import { pauseToCheck } from './turn-taking'
-import { recordPcm24k } from './pcm'
 import type { Lang, Reply, SessionView, Status } from '../src/types'
 
 const STATUS_LABEL: Record<Lang, Record<Status, string>> = {
@@ -26,8 +25,6 @@ const state: {
 } = { session: null, busy: '', error: '', draft: '', lang: 'en', voice: 'idle', spokenTurns: 0 }
 
 const app = document.getElementById('app') as HTMLElement
-// Spike tools show in the development environment only.
-let isDevelopment = false
 
 let listener: Listener | null = null
 let lastSpeechAt = 0
@@ -171,20 +168,10 @@ const actions: Record<string, () => void> = {
     const last = state.session?.turns.at(-1)
     if (last) void sayThenListen(last.text)
   },
-  'probe-en': () => void probe('en'),
-  'probe-fr': () => void probe('fr'),
   restart: () => {
     state.spokenTurns = 0
     void call('session:reset', {}, 'reset')
   },
-}
-
-// Spike: 4 seconds of speech, transcribed by Meta through the server.
-async function probe(lang: Lang) {
-  set({ busy: 'answer', error: 'Recording 4 seconds: speak now…' })
-  const audio = await recordPcm24k(4)
-  const result = await ask('stt:probe', { audio, lang })
-  set({ busy: '', error: result.error ?? 'no answer' })
 }
 
 /* ---------- views ---------- */
@@ -201,8 +188,7 @@ function introView() {
         <option value="fr" ${state.lang === 'fr' ? 'selected' : ''}>Français</option>
       </select>
       <button class="primary" data-action="start" ${state.busy ? 'disabled' : ''}>Start the conversation</button>
-    </div>
-    ${isDevelopment ? '<p class="row muted">Spike: <button data-action="probe-en">Meta transcription (EN, 4 s)</button><button data-action="probe-fr">Meta transcription (FR, 4 s)</button></p>' : ''}`
+    </div>`
 }
 
 const VOICE_TEXT: Record<VoiceState, string> = {
@@ -300,8 +286,6 @@ app.addEventListener('change', (event) => {
 
 async function boot() {
   await view.theme.enable().catch(() => {})
-  const ctx = (await view.getContext().catch(() => null)) as { environmentType?: string } | null
-  isDevelopment = ctx?.environmentType === 'DEVELOPMENT'
   set({ busy: 'load' })
   const result = await ask('session:get')
   if (result.error) return set({ busy: '', error: result.error })

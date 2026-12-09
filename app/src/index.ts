@@ -11,7 +11,6 @@ import { MODELS, TOOLS, planMessages, moveMessages, summaryMessages, type ChatMe
 import { toolArguments, checkPlan, checkMove, checkSummary } from './llm-output'
 import { newSession, applyMove } from './session'
 import { sessionKey, contextKey } from './store'
-import { transcribePcm } from './meta-asr'
 import type { Lang, PrContext, Reply, Session, SessionView, Where } from './types'
 
 const MAX_ANSWER_CHARS = 4000
@@ -188,22 +187,6 @@ resolver.define(
     const done: Session = { ...session, status: 'done', summary: checkSummary(raw, session.plan), updatedAt: Date.now() }
     await kvs.set(sessionKey(where), done)
     return { session: view(done) }
-  }),
-)
-
-// Spike: transcribe a short recording with Meta (PCM 16-bit mono 24 kHz,
-// base64). Answers in development only, where the key is set.
-resolver.define(
-  'stt:probe',
-  safely(async ({ payload: rawPayload, context }) => {
-    whereFrom(context)
-    const payload = payloadOf(rawPayload)
-    const key = process.env.MODEL_API_KEY
-    if (!key) return { error: 'MODEL_API_KEY is not set for this environment.' }
-    const pcm = Buffer.from(String(payload?.audio ?? ''), 'base64')
-    const language = payload?.lang === 'fr' ? 'French' : 'English'
-    const result = await transcribePcm(pcm, { key, language })
-    return { error: `[probe] ${result.ms} ms, ${pcm.length} bytes: ${result.text || '(nothing heard)'}` }
   }),
 )
 
