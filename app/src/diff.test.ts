@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { changedFiles, numberDiff } from './diff.js'
+import { changedFiles, numberDiff } from './diff'
 
 const diff = `diff --git a/src/a.ts b/src/a.ts
 index 1..2 100644

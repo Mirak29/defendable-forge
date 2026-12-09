@@ -6,7 +6,9 @@
   "license": "MIT",
   "private": true,
   "scripts": {
-    "build:ui": "esbuild static/main.js --bundle --format=esm --outfile=static/main.bundle.js"
+    "build:ui": "esbuild static/main.ts --bundle --format=esm --outfile=static/main.bundle.js",
+    "check": "tsc -p tsconfig.check.json",
+    "test": "tsx --test src/*.test.ts"
   },
   "dependencies": {
     "@forge/api": "^8.6.0",
@@ -16,6 +18,9 @@
     "@forge/resolver": "^2.0.2"
   },
   "devDependencies": {
-    "esbuild": "^0.28.2"
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
   }
 }

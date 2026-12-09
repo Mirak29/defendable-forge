@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { sessionKey, contextKey } from './store.js'
+import { sessionKey, contextKey } from './store'
 
 // Forge KVS key rule (limits-kvs-ce): letters, digits, ':', '.', '_', spaces, '-', '#'.
 const VALID_KEY = /^(?!\s+$)[a-zA-Z0-9:._\s\-#]+$/

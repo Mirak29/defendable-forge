@@ -1,15 +1,16 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { gatherContext, MAX_DOC_CHARS } from './pr-context.js'
+import { gatherContext, MAX_DOC_CHARS } from './pr-context'
 
 const base = '/2.0/repositories/%7Bws%7D/%7Brepo%7D'
 
 // A fake Bitbucket: answers known paths, 404 for the rest, records the calls.
-function fakeBitbucket(pages) {
-  const calls = []
-  const get = async (path) => {
+function fakeBitbucket(pages: Record<string, string>) {
+  const calls: string[] = []
+  const get = async (path: string) => {
     calls.push(path)
-    return path in pages ? { status: 200, text: pages[path] } : { status: 404, text: '' }
+    const page = pages[path]
+    return page === undefined ? { status: 404, text: '' } : { status: 200, text: page }
   }
   return { get, calls }
 }
@@ -56,7 +57,7 @@ test('a missing document is skipped, a long one is cut', async () => {
   const context = await gatherContext(get, { workspaceId: '{ws}', repoUuid: '{repo}', prId: 1 })
   assert.deepEqual(context.commits, [])
   assert.equal(context.docs.length, 1)
-  assert.equal(context.docs[0].text.length, MAX_DOC_CHARS)
+  assert.equal(context.docs[0]?.text.length, MAX_DOC_CHARS)
 })
 
 test('the pull request itself must be readable', async () => {

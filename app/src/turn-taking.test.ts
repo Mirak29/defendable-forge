@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { pauseToCheck, PAUSE_MS, HESITATION_PAUSE_MS, MAX_WAIT_MS, MIN_WORDS } from '../static/turn-taking.js'
+import { pauseToCheck, PAUSE_MS, HESITATION_PAUSE_MS, MAX_WAIT_MS, MIN_WORDS } from '../static/turn-taking'
 
-const at = (text, silentFor, waitedFor = 0) => pauseToCheck({ text, lastSpeechAt: 0, now: silentFor, waitingSince: waitedFor ? -waitedFor + silentFor : null })
+const at = (text: string, silentFor: number, waitedFor = 0) => pauseToCheck({ text, lastSpeechAt: 0, now: silentFor, waitingSince: waitedFor ? -waitedFor + silentFor : null })
 
 test('a short pause after a few words is worth asking whether the answer is over', () => {
   assert.equal(at('it retries five times', PAUSE_MS), 'check')

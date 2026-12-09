@@ -12,13 +12,20 @@ export const MIN_WORDS = 3
 const HESITATIONS =
   /\b(um+|uh+|erm|hmm+|so|and|but|because|like|then|if|when|which|that|euh+|heu+|bah|ben|donc|et|mais|parce que|alors|du coup|en fait|si|quand|qui|que)$/i
 
-const words = (text) => String(text).trim().split(/\s+/).filter(Boolean).length
+const words = (text: string) => text.trim().split(/\s+/).filter(Boolean).length
 
-/** 'check', 'final' or null (keep listening). */
-export function pauseToCheck({ text, lastSpeechAt, now, waitingSince = null }) {
+export type Pause = {
+  text: string
+  lastSpeechAt: number
+  now: number
+  /** when the model said "still thinking"; null when it did not */
+  waitingSince?: number | null
+}
+
+/** 'check' (ask the model), 'final' (the answer is over) or null (keep listening). */
+export function pauseToCheck({ text, lastSpeechAt, now, waitingSince = null }: Pause): 'check' | 'final' | null {
   if (words(text) < MIN_WORDS) return null
-  const silent = now - lastSpeechAt
   if (waitingSince !== null) return now - waitingSince >= MAX_WAIT_MS ? 'final' : null
-  const needed = HESITATIONS.test(String(text).trim().replace(/[.,!?…]+$/, '')) ? HESITATION_PAUSE_MS : PAUSE_MS
-  return silent >= needed ? 'check' : null
+  const needed = HESITATIONS.test(text.trim().replace(/[.,!?…]+$/, '')) ? HESITATION_PAUSE_MS : PAUSE_MS
+  return now - lastSpeechAt >= needed ? 'check' : null
 }

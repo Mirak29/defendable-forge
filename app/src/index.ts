@@ -3,49 +3,73 @@
 // person can only read and write their own session.
 import Resolver from '@forge/resolver'
 import api, { assumeTrustedRoute } from '@forge/api'
-import { chat } from '@forge/llm'
+import { chat, type Prompt } from '@forge/llm'
 import { kvs } from '@forge/kvs'
-import { gatherContext } from './pr-context.js'
-import { changedFiles } from './diff.js'
-import { MODELS, TOOLS, planMessages, moveMessages, summaryMessages } from './prompts.js'
-import { toolArguments, checkPlan, checkMove, checkSummary } from './llm-output.js'
-import { newSession, applyMove } from './session.js'
-import { sessionKey, contextKey } from './store.js'
+import { gatherContext, type Get } from './pr-context'
+import { changedFiles } from './diff'
+import { MODELS, TOOLS, planMessages, moveMessages, summaryMessages, type ChatMessage } from './prompts'
+import { toolArguments, checkPlan, checkMove, checkSummary } from './llm-output'
+import { newSession, applyMove } from './session'
+import { sessionKey, contextKey } from './store'
+import type { Lang, PrContext, Reply, Session, SessionView, Where } from './types'
 
 const MAX_ANSWER_CHARS = 4000
-const LANGS = ['en', 'fr']
+const LANGS: readonly Lang[] = ['en', 'fr']
+
+type Payload = Record<string, unknown> | undefined
+type Request = { payload?: unknown; context: unknown }
+
 
 const resolver = new Resolver()
 
-// Where the request comes from, read from the trusted context only.
-function whereFrom(context) {
-  return {
-    accountId: context.accountId,
-    workspaceId: context.workspaceId,
-    repoUuid: context.extension?.repository?.uuid,
-    prId: context.extension?.pullRequest?.id,
+const field = (value: unknown, key: string): unknown =>
+  value && typeof value === 'object' ? (value as Record<string, unknown>)[key] : undefined
+
+/**
+ * Where the request comes from, read once from the trusted resolver context
+ * of a Bitbucket pull request panel. Anything missing stops the request.
+ */
+function whereFrom(context: unknown): Where {
+  const extension = field(context, 'extension')
+  const where = {
+    accountId: field(context, 'accountId'),
+    workspaceId: field(context, 'workspaceId'),
+    repoUuid: field(field(extension, 'repository'), 'uuid'),
+    prId: field(field(extension, 'pullRequest'), 'id'),
   }
+  if (
+    typeof where.accountId !== 'string' ||
+    typeof where.workspaceId !== 'string' ||
+    typeof where.repoUuid !== 'string' ||
+    typeof where.prId !== 'number'
+  ) {
+    throw new Error('Open Defendable from a pull request, signed in.')
+  }
+  return where as Where
 }
 
-async function bitbucketGet(path) {
+const payloadOf = (payload: unknown): Payload =>
+  payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : undefined
+
+const bitbucketGet: Get = async (path) => {
   const res = await api.asApp().requestBitbucket(assumeTrustedRoute(path))
   return { status: res.status, text: await res.text() }
 }
 
 // One model call answered through a forced tool call.
-async function askTool(model, messages, tool, maxTokens) {
-  const res = await chat({
+async function askTool(model: string, messages: ChatMessage[], tool: (typeof TOOLS)[keyof typeof TOOLS], maxTokens: number) {
+  const prompt = {
     model,
     messages,
     tools: [tool],
     tool_choice: { type: 'function', function: { name: tool.function.name } },
     max_completion_tokens: maxTokens,
-  })
-  return toolArguments(res, tool.function.name)
+  } as unknown as Prompt
+  return toolArguments(await chat(prompt), tool.function.name)
 }
 
-// What the panel needs to show; the plan's file and line stay on the server.
-function view(session) {
+// What the panel needs to show; the plan's questions stay on the server.
+function view(session: Session | undefined | null): SessionView | null {
   if (!session) return null
   return {
     id: session.id,
@@ -59,25 +83,37 @@ function view(session) {
 }
 
 // Runs a resolver and turns any failure into { error } for the panel.
-const safely = (fn) => async (req) => {
-  try {
-    return await fn(req)
-  } catch (error) {
-    console.error('resolver failed:', error?.message)
-    return { error: String(error?.message ?? error) }
+const safely =
+  (fn: (req: Request) => Promise<Reply>) =>
+  async (req: Request): Promise<Reply> => {
+    try {
+      return await fn(req)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      console.error('resolver failed:', message)
+      return { error: message }
+    }
   }
+
+const loadSession = (where: Where) => kvs.get<Session>(sessionKey(where))
+const loadContext = async (where: Where) => {
+  const pr = await kvs.get<PrContext>(contextKey(where))
+  if (!pr) throw new Error('The pull request context is missing: start again.')
+  return pr
 }
+const answerOf = (payload: Payload) => String(payload?.text ?? '').trim().slice(0, MAX_ANSWER_CHARS)
 
 resolver.define(
   'session:get',
-  safely(async ({ context }) => ({ session: view(await kvs.get(sessionKey(whereFrom(context)))) })),
+  safely(async ({ context }) => ({ session: view(await loadSession(whereFrom(context))) })),
 )
 
 resolver.define(
   'session:start',
-  safely(async ({ payload, context }) => {
+  safely(async ({ payload: rawPayload, context }) => {
+    const payload = payloadOf(rawPayload)
     const where = whereFrom(context)
-    const lang = LANGS.includes(payload?.lang) ? payload.lang : 'en'
+    const lang = LANGS.find((l) => l === payload?.lang) ?? 'en'
     const pr = await gatherContext(bitbucketGet, where)
     if (!pr.diff.trim()) return { error: 'This pull request has no changes to talk about.' }
     const raw = await askTool(MODELS.plan, planMessages(pr, lang), TOOLS.plan, 4000)
@@ -104,15 +140,16 @@ resolver.define(
 // not, "commit" applies exactly the move prepared for exactly that answer.
 resolver.define(
   'session:think',
-  safely(async ({ payload, context }) => {
+  safely(async ({ payload: rawPayload, context }) => {
+    const payload = payloadOf(rawPayload)
     const where = whereFrom(context)
-    const session = await kvs.get(sessionKey(where))
+    const session = await loadSession(where)
     if (!session || session.status !== 'asking') return { session: view(session) }
     if (payload?.turns !== session.turns.length) return { session: view(session) }
-    const answer = String(payload?.text ?? '').trim().slice(0, MAX_ANSWER_CHARS)
+    const answer = answerOf(payload)
     if (!answer) return { error: 'Say or type an answer first.' }
     const final = payload?.final === true
-    const pr = await kvs.get(contextKey(where))
+    const pr = await loadContext(where)
     const raw = await askTool(MODELS.move, moveMessages(session, pr, answer, { final }), TOOLS.move, 1000)
     const move = checkMove(raw, { final })
     if (move.decision === 'wait') return { wait: true }
@@ -123,12 +160,13 @@ resolver.define(
 
 resolver.define(
   'session:commit',
-  safely(async ({ payload, context }) => {
+  safely(async ({ payload: rawPayload, context }) => {
+    const payload = payloadOf(rawPayload)
     const where = whereFrom(context)
-    const session = await kvs.get(sessionKey(where))
+    const session = await loadSession(where)
     const pending = session?.pending
     // Applied once, and only for the answer it was prepared for.
-    if (!pending || pending.turns !== session.turns.length || pending.answer !== String(payload?.text ?? '').trim().slice(0, MAX_ANSWER_CHARS)) {
+    if (!session || !pending || pending.turns !== session.turns.length || pending.answer !== answerOf(payload)) {
       return { session: view(session), stale: true }
     }
     const { pending: _, ...rest } = session
@@ -142,11 +180,11 @@ resolver.define(
   'session:summarize',
   safely(async ({ context }) => {
     const where = whereFrom(context)
-    const session = await kvs.get(sessionKey(where))
+    const session = await loadSession(where)
     if (!session || session.status !== 'summarizing') return { session: view(session) }
-    const pr = await kvs.get(contextKey(where))
+    const pr = await loadContext(where)
     const raw = await askTool(MODELS.summary, summaryMessages(session, pr), TOOLS.summary, 4000)
-    const done = { ...session, status: 'done', summary: checkSummary(raw, session.plan), updatedAt: Date.now() }
+    const done: Session = { ...session, status: 'done', summary: checkSummary(raw, session.plan), updatedAt: Date.now() }
     await kvs.set(sessionKey(where), done)
     return { session: view(done) }
   }),

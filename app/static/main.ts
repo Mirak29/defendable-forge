@@ -1,39 +1,47 @@
 // The explain-back panel: intro, hands-free spoken conversation, private
 // summary. Hands-free: the question is read aloud, then the panel listens;
-// a few seconds of silence after the answer sends it.
+// at each pause the model judges whether the answer is over.
 import { invoke, view } from '@forge/bridge'
-import { canListen, listen, speak, stopSpeaking } from './voice.js'
-import { pauseToCheck } from './turn-taking.js'
+import { canListen, listen, speak, stopSpeaking, type Listener } from './voice'
+import { pauseToCheck } from './turn-taking'
+import type { Lang, Reply, SessionView, Status } from '../src/types'
 
-const STATUS_LABEL = {
+const STATUS_LABEL: Record<Lang, Record<Status, string>> = {
   en: { clear: 'Clear', recheck: 'Worth a second look', not_discussed: 'Not discussed' },
   fr: { clear: 'Clair', recheck: 'À revoir', not_discussed: 'Non abordé' },
 }
 
-const state = {
-  session: null,
-  busy: '',
-  error: '',
-  draft: '',
-  lang: 'en',
-  // 'idle' | 'speaking' | 'listening' | 'paused'
-  voice: 'idle',
-  spokenTurns: 0,
-}
-const app = document.getElementById('app')
+type Busy = '' | 'plan' | 'answer' | 'summary' | 'reset' | 'load'
+type VoiceState = 'idle' | 'speaking' | 'listening' | 'paused'
 
-let listener = null
+const state: {
+  session: SessionView | null
+  busy: Busy
+  error: string
+  draft: string
+  lang: Lang
+  voice: VoiceState
+  spokenTurns: number
+} = { session: null, busy: '', error: '', draft: '', lang: 'en', voice: 'idle', spokenTurns: 0 }
+
+const app = document.getElementById('app') as HTMLElement
+
+let listener: Listener | null = null
 let lastSpeechAt = 0
-let silenceTimer = null
+let silenceTimer: ReturnType<typeof setInterval> | undefined
 // The model said "still thinking" at this time (null: it did not).
-let waitingSince = null
-// A pause is being judged by the model: { text, askedAt }.
-let judging = null
+let waitingSince: number | null = null
+// A pause is being judged by the model.
+let judging: { text: string; askedAt: number } | null = null
 
-const escape = (text) =>
-  String(text ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+const ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
+const escape = (text: unknown) => String(text ?? '').replace(/[&<>"']/g, (c) => ENTITIES[c] ?? c)
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
-function set(patch) {
+const ask = (name: string, payload?: Record<string, unknown>) =>
+  (invoke(name, payload) as Promise<Reply>).catch((error: unknown): Reply => ({ error: messageOf(error) }))
+
+function set(patch: Partial<typeof state>) {
   Object.assign(state, patch)
   render()
 }
@@ -44,23 +52,24 @@ function stopListening() {
   listener?.stop()
   listener = null
   clearInterval(silenceTimer)
-  silenceTimer = null
+  silenceTimer = undefined
   waitingSince = null
   judging = null
 }
 
 function startListening() {
-  if (!canListen || state.session?.status !== 'asking') return
+  const session = state.session
+  if (!canListen || session?.status !== 'asking') return
   stopSpeaking()
   stopListening()
   lastSpeechAt = Date.now()
   listener = listen(
-    state.session.lang,
+    session.lang,
     (text) => {
       state.draft = text
       lastSpeechAt = Date.now()
       waitingSince = null // they went on: the earlier "still thinking" is over
-      const box = document.getElementById('draft')
+      const box = document.getElementById('draft') as HTMLTextAreaElement | null
       if (box) box.value = text
     },
     (error) => {
@@ -72,44 +81,39 @@ function startListening() {
   silenceTimer = setInterval(() => {
     if (judging || state.busy) return
     const verdict = pauseToCheck({ text: state.draft, lastSpeechAt, now: Date.now(), waitingSince })
-    if (verdict) judge(verdict === 'final')
+    if (verdict) void judge(verdict === 'final')
   }, 250)
   set({ voice: 'listening' })
 }
 
 // Asks the model whether the answer is over, while still listening.
-async function judge(final) {
+async function judge(final: boolean) {
+  const session = state.session
+  if (!session) return
   const text = state.draft
-  const turns = state.session.turns.length
-  judging = { text, askedAt: Date.now() }
-  let result
-  try {
-    result = await invoke('session:think', { text, turns, final })
-  } catch (error) {
-    result = { error: String(error?.message ?? error) }
-  }
-  const spokeMeanwhile = lastSpeechAt > judging.askedAt || state.draft !== text
+  const asked = { text, askedAt: Date.now() }
+  judging = asked
+  const result = await ask('session:think', { text, turns: session.turns.length, final })
+  const spokeMeanwhile = lastSpeechAt > asked.askedAt || state.draft !== text
   judging = null
-  if (result?.error) return set({ error: result.error })
-  if (result?.wait) {
+  if (result.error) return set({ error: result.error })
+  if (result.wait) {
     waitingSince ??= Date.now()
     return
   }
   // They took up the thread while the model was thinking: the answer goes on.
   if (spokeMeanwhile || !listener) return
-  if (result?.ready) commit(text)
-  else if (result?.session) set({ session: result.session })
-}
-
-function commit(text) {
-  call('session:commit', { text }, 'answer')
+  if (result.ready) void call('session:commit', { text }, 'answer')
+  else if (result.session !== undefined) set({ session: result.session })
 }
 
 // Reads the interviewer's turn aloud, then listens for the answer.
-async function sayThenListen(text) {
+async function sayThenListen(text: string) {
+  const session = state.session
+  if (!session) return
   stopListening()
   set({ voice: 'speaking' })
-  await speak(text, state.session.lang)
+  await speak(text, session.lang)
   if (state.voice !== 'speaking') return // paused or answered meanwhile
   if (state.session?.status === 'asking') startListening()
   else set({ voice: 'idle' })
@@ -117,17 +121,13 @@ async function sayThenListen(text) {
 
 /* ---------- server calls ---------- */
 
-async function call(name, payload, busy) {
+async function call(name: string, payload: Record<string, unknown>, busy: Busy) {
   stopListening()
   set({ busy, error: '' })
-  try {
-    const result = await invoke(name, payload)
-    if (result?.error) return set({ busy: '', error: result.error, voice: 'paused' })
-    set({ busy: '', session: result.session, draft: '' })
-    afterUpdate()
-  } catch (error) {
-    set({ busy: '', error: String(error?.message ?? error), voice: 'paused' })
-  }
+  const result = await ask(name, payload)
+  if (result.error) return set({ busy: '', error: result.error, voice: 'paused' })
+  set({ busy: '', session: result.session ?? null, draft: '' })
+  afterUpdate()
 }
 
 // Speaks each new interviewer turn once, and asks for the summary when due.
@@ -137,38 +137,40 @@ function afterUpdate() {
   if (s.turns.length > state.spokenTurns) {
     state.spokenTurns = s.turns.length
     const last = s.turns.at(-1)
-    if (last.role === 'ai') sayThenListen(last.text)
+    if (last?.role === 'ai') void sayThenListen(last.text)
   }
-  if (s.status === 'summarizing' && !state.busy) call('session:summarize', {}, 'summary')
+  if (s.status === 'summarizing' && !state.busy) void call('session:summarize', {}, 'summary')
 }
 
 // "Send now" or a typed answer: final at once, no waiting.
 async function send() {
   const text = state.draft.trim()
-  if (!text || state.busy) return
+  const session = state.session
+  if (!text || state.busy || !session) return
   stopListening()
   set({ busy: 'answer', error: '' })
-  const result = await invoke('session:think', { text, turns: state.session.turns.length, final: true }).catch((e) => ({
-    error: String(e?.message ?? e),
-  }))
+  const result = await ask('session:think', { text, turns: session.turns.length, final: true })
   set({ busy: '' })
-  if (result?.error) return set({ error: result.error, voice: 'paused' })
-  if (result?.ready) commit(text)
+  if (result.error) return set({ error: result.error, voice: 'paused' })
+  if (result.ready) void call('session:commit', { text }, 'answer')
 }
 
-const actions = {
-  start: () => call('session:start', { lang: state.lang }, 'plan'),
-  send,
+const actions: Record<string, () => void> = {
+  start: () => void call('session:start', { lang: state.lang }, 'plan'),
+  send: () => void send(),
   pause: () => {
     stopListening()
     stopSpeaking()
     set({ voice: 'paused' })
   },
   resume: () => startListening(),
-  repeat: () => sayThenListen(state.session.turns.at(-1).text),
+  repeat: () => {
+    const last = state.session?.turns.at(-1)
+    if (last) void sayThenListen(last.text)
+  },
   restart: () => {
     state.spokenTurns = 0
-    call('session:reset', {}, 'reset')
+    void call('session:reset', {}, 'reset')
   },
 }
 
@@ -189,30 +191,29 @@ function introView() {
     </div>`
 }
 
-const VOICE_TEXT = {
+const VOICE_TEXT: Record<VoiceState, string> = {
   speaking: 'Speaking…',
   listening: 'Listening — pause for a moment when you are done',
   paused: 'Paused',
   idle: '',
 }
 
-function conversationView(s) {
+function conversationView(s: SessionView) {
   const last = s.turns.at(-1)
   const history = s.turns
     .slice(0, -1)
     .map((t) => `<p class="turn"><strong>${t.role === 'ai' ? 'Defendable' : 'You'}:</strong> ${escape(t.text)}</p>`)
     .join('')
   const listening = state.voice === 'listening'
-  const control =
-    state.voice === 'paused' || !canListen
-      ? canListen
-        ? '<button data-action="resume">Resume listening</button>'
-        : ''
+  const control = !canListen
+    ? ''
+    : state.voice === 'paused'
+      ? '<button data-action="resume">Resume listening</button>'
       : '<button data-action="pause">Pause</button>'
   return `
     <div class="progress">Question ${s.asked} of ${s.total}</div>
-    <div class="question">${escape(last.text)}</div>
-    <p class="row muted">${listening ? '<span class="dot"></span>' : ''}${VOICE_TEXT[state.voice] ?? ''}</p>
+    <div class="question">${escape(last?.text)}</div>
+    <p class="row muted">${listening ? '<span class="dot"></span>' : ''}${VOICE_TEXT[state.voice]}</p>
     <textarea id="draft" aria-label="Your answer" placeholder="${canListen ? 'Your words appear here; you can also type' : 'Type your answer'}">${escape(state.draft)}</textarea>
     <div class="row">
       <button class="primary" data-action="send" ${state.busy ? 'disabled' : ''}>Send now</button>
@@ -222,8 +223,9 @@ function conversationView(s) {
     ${history ? `<details><summary class="muted">Conversation so far</summary>${history}</details>` : ''}`
 }
 
-function summaryView(s) {
-  const labels = STATUS_LABEL[s.lang] ?? STATUS_LABEL.en
+function summaryView(s: SessionView) {
+  if (!s.summary) return ''
+  const labels = STATUS_LABEL[s.lang]
   const items = s.summary.items
     .map(
       (i) => `
@@ -242,7 +244,7 @@ function summaryView(s) {
     <div class="row"><button data-action="restart">Start again</button></div>`
 }
 
-const BUSY_TEXT = {
+const BUSY_TEXT: Record<Exclude<Busy, ''>, string> = {
   plan: 'Reading your pull request and preparing a few questions…',
   answer: 'Thinking…',
   summary: 'Writing your private summary…',
@@ -252,10 +254,10 @@ const BUSY_TEXT = {
 
 function render() {
   const s = state.session
-  let body
+  let body: string
   if (!s) body = introView()
   else if (s.status === 'done') body = summaryView(s)
-  else if (s.status === 'summarizing') body = `<div class="question">${escape(s.turns.at(-1).text)}</div>`
+  else if (s.status === 'summarizing') body = `<div class="question">${escape(s.turns.at(-1)?.text)}</div>`
   else body = conversationView(s)
   const busy = state.busy ? `<p class="row muted"><span class="spinner"></span>${BUSY_TEXT[state.busy]}</p>` : ''
   const error = state.error ? `<p class="error" role="alert">${escape(state.error)}</p>` : ''
@@ -263,34 +265,36 @@ function render() {
 }
 
 app.addEventListener('click', (event) => {
-  const action = event.target.closest('[data-action]')?.dataset.action
-  if (action && !state.busy) actions[action]()
+  const action = (event.target as HTMLElement).closest<HTMLElement>('[data-action]')?.dataset.action
+  if (action && !state.busy) actions[action]?.()
 })
 app.addEventListener('input', (event) => {
-  if (event.target.id === 'draft') {
+  const target = event.target as HTMLInputElement
+  if (target.id === 'draft') {
     // Typing takes over from the microphone: no automatic sending.
-    state.draft = event.target.value
+    state.draft = target.value
     if (listener) {
       stopListening()
       state.voice = 'paused'
     }
   }
-  if (event.target.id === 'lang') state.lang = event.target.value
 })
 app.addEventListener('change', (event) => {
-  if (event.target.id === 'lang') state.lang = event.target.value
+  const target = event.target as HTMLSelectElement
+  if (target.id === 'lang') state.lang = target.value === 'fr' ? 'fr' : 'en'
 })
 
 async function boot() {
   await view.theme.enable().catch(() => {})
   set({ busy: 'load' })
-  const result = await invoke('session:get').catch((e) => ({ error: String(e) }))
-  if (result?.error) return set({ busy: '', error: result.error })
+  const result = await ask('session:get')
+  if (result.error) return set({ busy: '', error: result.error })
+  const session = result.session ?? null
   // A session already under way is shown paused: the browser needs a click
   // before it may speak or listen again.
-  state.spokenTurns = result.session?.turns.length ?? 0
-  set({ busy: '', session: result.session, voice: result.session ? 'paused' : 'idle' })
+  state.spokenTurns = session?.turns.length ?? 0
+  set({ busy: '', session, voice: session ? 'paused' : 'idle' })
   afterUpdate()
 }
 
-boot()
+void boot()

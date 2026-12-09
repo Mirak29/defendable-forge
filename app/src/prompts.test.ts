@@ -1,0 +1,47 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { planMessages, moveMessages, summaryMessages, TOOLS, type ChatMessage } from './prompts'
+import { newSession } from './session'
+import type { PlanQuestion, PrContext } from './types'
+
+const context: PrContext = {
+  title: 'Add retries',
+  description: 'Handles duplicates safely.',
+  headCommit: null,
+  commits: ['feat: retry\n\nlong body'],
+  docs: [{ path: 'CONTRIBUTING.md', text: 'Webhooks answer within 5 seconds.' }],
+  diff: 'diff --git a/w.ts b/w.ts\n+++ b/w.ts\n@@ -0,0 +1 @@\n+retry()\n',
+}
+
+const contentOf = (messages: ChatMessage[], index: number) => messages[index]?.content ?? ''
+
+test('the plan request carries the description, the rules and the numbered diff, framed as data', () => {
+  const messages = planMessages(context, 'fr')
+  const [system, user] = [contentOf(messages, 0), contentOf(messages, 1)]
+  assert.match(system, /in French/)
+  assert.doesNotMatch(system, /\{language\}/)
+  assert.match(user, /^<pull_request>/)
+  assert.match(user, /Handles duplicates safely\./)
+  assert.match(user, /Webhooks answer within 5 seconds\./)
+  assert.match(user, /^1 \+retry\(\)$/m)
+  assert.match(user, /^- feat: retry$/m)
+})
+
+test('the move request names the current question, whether the answer is final, and the answer', () => {
+  const question = (t: string, i: number): PlanQuestion => ({ id: `q${i + 1}`, topic: t, file: 'w.ts', line: 1, question: `${t}?` })
+  const plan: [PlanQuestion, ...PlanQuestion[]] = [question('a', 0), question('b', 1), question('c', 2)]
+  const session = newSession({ id: 's', accountId: 'x', repoUuid: 'r', prId: 1, lang: 'en', plan, now: 0 })
+  const move = contentOf(moveMessages(session, context, 'it retries five times'), 1)
+  assert.match(move, /# Current question \(q1, about w\.ts line 1: a\)/)
+  assert.match(move, /^Final answer: not sure/m)
+  assert.match(move, /# The developer's answer\nit retries five times$/)
+  assert.match(contentOf(moveMessages(session, context, 'x', { final: true }), 1), /^Final answer: yes/m)
+  assert.match(contentOf(summaryMessages(session, context), 1), /- q1 \(w\.ts line 1, a\): a\?/)
+})
+
+test('every tool is a function with required fields', () => {
+  for (const tool of Object.values(TOOLS)) {
+    assert.equal(tool.type, 'function')
+    assert.ok(tool.function.parameters.required.length > 0)
+  }
+})

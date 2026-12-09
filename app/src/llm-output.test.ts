@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { toolArguments, checkPlan, checkMove, checkSummary } from './llm-output.js'
+import { toolArguments, checkPlan, checkMove, checkSummary } from './llm-output'
 
 const files = [{ file: 'src/payments/webhook.ts', lines: [9, 20, 21] }]
 
-const response = (args) => ({
+const response = (args: unknown) => ({
   choices: [{ finish_reason: 'tool_use', message: { tool_calls: [{ function: { name: 'plan_questions', arguments: args } }] } }],
 })
 
@@ -18,7 +18,7 @@ test('a response without the tool call is an error', () => {
 })
 
 test('a plan keeps 3 to 5 questions on changed files, with their own ids', () => {
-  const q = (n, file = 'src/payments/webhook.ts') => ({ topic: `t${n}`, file, line: 20, question: `Q${n}?` })
+  const q = (n: number, file = 'src/payments/webhook.ts') => ({ topic: `t${n}`, file, line: 20, question: `Q${n}?` })
   const plan = checkPlan({ questions: [q(1), q(2), q(3), q(4), q(5), q(6)] }, files)
   assert.equal(plan.length, 5)
   assert.deepEqual(plan.map((p) => p.id), ['q1', 'q2', 'q3', 'q4', 'q5'])
@@ -53,7 +53,10 @@ test('a move is follow_up with text, or next with a reaction', () => {
 })
 
 test('a summary keeps one known status per planned question', () => {
-  const plan = [{ id: 'q1', file: 'src/payments/webhook.ts', line: 20 }, { id: 'q2', file: 'src/payments/webhook.ts', line: 9 }]
+  const plan = [
+    { id: 'q1', topic: 'retries', file: 'src/payments/webhook.ts', line: 20, question: 'A?' },
+    { id: 'q2', topic: 'dedup', file: 'src/payments/webhook.ts', line: 9, question: 'B?' },
+  ]
   const summary = checkSummary(
     {
       overall: 'You explained the retries.',

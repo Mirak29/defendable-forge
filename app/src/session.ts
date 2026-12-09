@@ -2,10 +2,11 @@
 // A session asks the planned questions in order; each answer either earns
 // one short follow-up on the same question, or moves on to the next one.
 // After the last question the session waits for its summary.
+import type { Lang, Move, PlanQuestion, Session, Turn } from './types'
 
 export const MAX_FOLLOW_UPS = 1
 
-const LINES = {
+const LINES: Record<Lang, { opening: string; closing: string }> = {
   en: {
     opening:
       "Hi! Let's go through your pull request together. There's no wrong answer: it's only for you, nobody else sees it. Take your time.",
@@ -18,10 +19,20 @@ const LINES = {
   },
 }
 
-const linesFor = (lang) => LINES[lang] ?? LINES.en
+type NewSession = {
+  id: string
+  accountId: string
+  repoUuid: string
+  prId: number
+  lang: Lang
+  /** at least one question: checkPlan guarantees three */
+  plan: [PlanQuestion, ...PlanQuestion[]]
+  headCommit?: string | null
+  now: number
+}
 
 /** A new session: the opening words, then the first planned question. */
-export function newSession({ id, accountId, repoUuid, prId, lang, plan, headCommit = null, now }) {
+export function newSession({ id, accountId, repoUuid, prId, lang, plan, headCommit = null, now }: NewSession): Session {
   return {
     id,
     accountId,
@@ -33,46 +44,38 @@ export function newSession({ id, accountId, repoUuid, prId, lang, plan, headComm
     status: 'asking',
     current: 0,
     followUps: 0,
-    turns: [{ role: 'ai', text: `${linesFor(lang).opening} ${plan[0].question}`, questionId: plan[0].id, at: now }],
+    turns: [{ role: 'ai', text: `${LINES[lang].opening} ${plan[0].question}`, questionId: plan[0].id, at: now }],
     summary: null,
     createdAt: now,
     updatedAt: now,
   }
 }
 
-const say = (text, questionId, at) => ({ role: 'ai', text, questionId, at })
+const say = (text: string, questionId: string | null, at: number): Turn => ({ role: 'ai', text, questionId, at })
 
-/**
- * Records the developer's answer, then applies the interviewer's move:
- * `{ decision: 'follow_up', text }` or `{ decision: 'next', reaction }`.
- */
-export function applyMove(session, answer, move, now) {
-  if (session.status !== 'asking') return session
+/** Records the developer's answer, then applies the interviewer's move. */
+export function applyMove(session: Session, answer: string, move: Move, now: number): Session {
   const question = session.plan[session.current]
-  const turns = [...session.turns, { role: 'dev', text: answer, questionId: question.id, at: now }]
+  if (session.status !== 'asking' || !question || move.decision === 'wait') return session
+  const turns: Turn[] = [...session.turns, { role: 'dev', text: answer, questionId: question.id, at: now }]
 
   if (move.decision === 'follow_up' && session.followUps < MAX_FOLLOW_UPS) {
-    return {
-      ...session,
-      followUps: session.followUps + 1,
-      turns: [...turns, say(move.text, question.id, now)],
-      updatedAt: now,
-    }
+    return { ...session, followUps: session.followUps + 1, turns: [...turns, say(move.text, question.id, now)], updatedAt: now }
   }
 
   const next = session.current + 1
   const reaction = move.decision === 'next' && move.reaction ? `${move.reaction} ` : ''
-  if (next >= session.plan.length) {
+  const upcoming = session.plan[next]
+  if (!upcoming) {
     return {
       ...session,
       status: 'summarizing',
       current: next,
       followUps: 0,
-      turns: [...turns, say(`${reaction}${linesFor(session.lang).closing}`, null, now)],
+      turns: [...turns, say(`${reaction}${LINES[session.lang].closing}`, null, now)],
       updatedAt: now,
     }
   }
-  const upcoming = session.plan[next]
   return {
     ...session,
     current: next,
