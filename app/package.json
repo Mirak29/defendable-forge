@@ -1,0 +1,21 @@
+{
+  "name": "defendable",
+  "version": "0.1.0",
+  "description": "Explain your pull request before you merge it: a private voice check, inside Bitbucket.",
+  "type": "module",
+  "main": "index.js",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "build:ui": "esbuild static/main.js --bundle --format=iife --outfile=static/main.bundle.js"
+  },
+  "dependencies": {
+    "@forge/api": "^8.6.0",
+    "@forge/bridge": "^7.5.0",
+    "@forge/llm": "^1.1.1",
+    "@forge/resolver": "^2.0.2"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

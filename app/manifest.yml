@@ -1,0 +1,27 @@
+permissions:
+  scopes:
+    - read:pullrequest:bitbucket
+    - read:repository:bitbucket
+modules:
+  bitbucket:repoPullRequestOverviewPanel:
+    - key: defendable-panel
+      title: Defendable
+      resource: panel
+      resolver:
+        function: resolver
+  llm:
+    - key: main-llm
+      model:
+        - claude
+  function:
+    - key: resolver
+      handler: index.handler
+resources:
+  - key: panel
+    path: static
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/c4177572-db13-4764-b7dd-6a9078778860

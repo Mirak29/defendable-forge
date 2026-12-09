@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Defendable spike</title>
+    <style>
+      body { font-family: system-ui, sans-serif; font-size: 14px; margin: 8px; }
+      button { margin: 4px 4px 4px 0; padding: 6px 10px; }
+      pre { white-space: pre-wrap; background: #f4f5f7; padding: 8px; max-height: 360px; overflow: auto; }
+    </style>
+  </head>
+  <body>
+    <div>
+      <button id="server">1. Server: diff + Claude</button>
+      <button id="mic">2. Microphone</button>
+      <button id="stt-fr">3. Local speech (fr-FR)</button>
+      <button id="stt-en">3. Local speech (en-US)</button>
+      <button id="tts">4. Speech synthesis</button>
+    </div>
+    <pre id="log">Ready.</pre>
+    <script src="./main.bundle.js"></script>
+  </body>
+</html>
