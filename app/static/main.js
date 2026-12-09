@@ -1,5 +1,6 @@
 // Spike page: each button answers one platform question and prints the result.
 import { invoke, view } from '@forge/bridge'
+import { loadTranscriber, record, transcribe } from './speech.js'
 
 const logBox = document.getElementById('log')
 const log = (label, value) => {
@@ -46,6 +47,23 @@ async function localSpeech(lang) {
 }
 on('stt-fr', () => localSpeech('fr-FR'))
 on('stt-en', () => localSpeech('en-US'))
+
+// 5. Whisper in the browser: load the model through the resolver, record
+// 5 seconds, transcribe. Timings tell us if a conversation is bearable.
+async function whisper(language) {
+  let started = Date.now()
+  await loadTranscriber((name, part, parts) => {
+    if (part === parts) log('model', `${name} loaded (${parts} part${parts > 1 ? 's' : ''})`)
+  })
+  log('whisper ready', `${Date.now() - started} ms to load (faster once cached)`)
+  log('recording', 'speak now, 5 seconds...')
+  const samples = await record(5)
+  started = Date.now()
+  const text = await transcribe(samples, language)
+  log(`heard (${language}, ${Date.now() - started} ms to transcribe)`, text || '(nothing)')
+}
+on('whisper-fr', () => whisper('french'))
+on('whisper-en', () => whisper('english'))
 
 // 4. Speech synthesis with local voices only.
 // Chrome fills the voice list asynchronously: wait for it, at most 3 s.

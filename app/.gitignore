@@ -49,3 +49,6 @@ Thumbs.db
 *.wmv
 
 /.forge/
+
+# Whisper model, fetched by scripts/fetch-model.ps1
+model/
