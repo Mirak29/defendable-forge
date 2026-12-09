@@ -6,19 +6,35 @@
   "license": "MIT",
   "private": true,
   "scripts": {
-    "build:ui": "esbuild static/main.ts --bundle --format=esm --outfile=static/main.bundle.js",
+    "build:ui": "esbuild static/main.tsx --bundle --format=esm --jsx=automatic --minify --define:process.env.NODE_ENV='\"production\"' --loader:.css=css --outfile=static/main.bundle.js",
     "check": "tsc -p tsconfig.check.json",
     "test": "tsx --test src/*.test.ts"
   },
   "dependencies": {
+    "@atlaskit/button": "^25.8.6",
+    "@atlaskit/code": "^20.1.0",
+    "@atlaskit/css-reset": "^8.4.10",
+    "@atlaskit/heading": "^8.0.1",
+    "@atlaskit/icon": "^38.3.0",
+    "@atlaskit/lozenge": "^17.0.12",
+    "@atlaskit/primitives": "^23.0.0",
+    "@atlaskit/section-message": "^10.3.1",
+    "@atlaskit/select": "^23.3.6",
+    "@atlaskit/spinner": "^20.4.5",
+    "@atlaskit/textarea": "^11.0.1",
+    "@atlaskit/tokens": "^20.15.0",
     "@forge/api": "^8.6.0",
     "@forge/bridge": "^7.5.0",
     "@forge/kvs": "^2.1.4",
     "@forge/llm": "^1.1.1",
-    "@forge/resolver": "^2.0.2"
+    "@forge/resolver": "^2.0.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "@types/react": "^18.3.32",
+    "@types/react-dom": "^18.3.7",
     "esbuild": "^0.28.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"

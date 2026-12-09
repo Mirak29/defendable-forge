@@ -4,5 +4,9 @@
     "noEmit": true,
     "noUncheckedIndexedAccess": true
   },
-  "include": ["src", "static/*.ts"]
+  "include": [
+    "src",
+    "static/*.ts",
+    "static/*.tsx"
+  ]
 }

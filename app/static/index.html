@@ -3,55 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <title>Defendable</title>
+    <link rel="stylesheet" href="./main.bundle.css" />
     <style>
-      :root {
-        --text: var(--ds-text, #172b4d);
-        --muted: var(--ds-text-subtle, #44546f);
-        --surface: var(--ds-surface-raised, #fff);
-        --sunken: var(--ds-background-neutral, #f1f2f4);
-        --border: var(--ds-border, #dcdfe4);
-        --brand: var(--ds-background-brand-bold, #0c66e4);
-        --on-brand: var(--ds-text-inverse, #fff);
-        --clear: var(--ds-background-success, #dcfff1);
-        --clear-text: var(--ds-text-success, #216e4e);
-        --recheck: var(--ds-background-warning, #fff7d6);
-        --recheck-text: var(--ds-text-warning, #a54800);
-        --none: var(--ds-background-neutral, #f1f2f4);
-        --danger: var(--ds-text-danger, #ae2e24);
-      }
-      * { box-sizing: border-box; }
-      body { margin: 0; padding: 12px 4px; font: 14px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--text); }
-      h2 { font-size: 16px; font-weight: 600; margin: 0 0 4px; }
-      p { margin: 0 0 8px; }
-      .muted { color: var(--muted); font-size: 13px; }
-      .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-      button { font: inherit; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 4px; padding: 6px 12px; cursor: pointer; }
-      button.primary { background: var(--brand); color: var(--on-brand); border-color: var(--brand); }
-      button:disabled { opacity: 0.5; cursor: default; }
-      button.listening { background: var(--danger); color: var(--on-brand); border-color: var(--danger); }
-      select, textarea { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 6px; }
-      textarea { width: 100%; min-height: 72px; resize: vertical; }
-      .question { background: var(--sunken); border-radius: 8px; padding: 12px; margin: 8px 0; font-size: 15px; }
-      .progress { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
-      .error { color: var(--danger); margin: 8px 0; }
-      .item { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin: 8px 0; }
-      .badge { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 10px; }
-      .badge.clear { background: var(--clear); color: var(--clear-text); }
-      .badge.recheck { background: var(--recheck); color: var(--recheck-text); }
-      .badge.not_discussed { background: var(--none); color: var(--muted); }
-      .where { font-family: ui-monospace, monospace; font-size: 12px; color: var(--muted); }
-      blockquote { margin: 6px 0 0; padding-left: 8px; border-left: 3px solid var(--border); color: var(--muted); font-style: italic; }
-      details { margin-top: 12px; }
-      .turn { margin: 4px 0; }
-      .spinner { width: 14px; height: 14px; border: 2px solid var(--border); border-top-color: var(--brand); border-radius: 50%; display: inline-block; animation: spin 0.8s linear infinite; }
-      .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--danger); display: inline-block; animation: pulse 1.2s ease-in-out infinite; }
-      @keyframes spin { to { transform: rotate(360deg); } }
-      @keyframes pulse { 50% { opacity: 0.3; } }
-      @media (prefers-reduced-motion: reduce) { .spinner, .dot { animation: none; } }
+      body { margin: 0; background: transparent; }
     </style>
   </head>
   <body>
-    <main id="app" aria-live="polite"></main>
+    <main id="app"></main>
     <script type="module" src="./main.bundle.js"></script>
   </body>
 </html>

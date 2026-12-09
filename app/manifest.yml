@@ -3,6 +3,10 @@ permissions:
     - read:pullrequest:bitbucket
     - read:repository:bitbucket
     - storage:app
+  content:
+    styles:
+      # Atlaskit components inject their CSS at runtime (Compiled, Emotion).
+      - 'unsafe-inline'
 modules:
   bitbucket:repoPullRequestOverviewPanel:
     - key: defendable-panel
