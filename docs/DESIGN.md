@@ -13,6 +13,7 @@
 - Atlaskit injecte ses styles à l'exécution : le manifest autorise `permissions.content.styles: ['unsafe-inline']`. Ce n'est pas de l'egress : l'app reste éligible Runs on Atlassian.
 - `view.theme.enable()` **avant** le premier rendu : Forge pose `data-color-mode` et les variables `--ds-*` de Bitbucket. Aucune couleur en dur, uniquement des tokens : le mode sombre suit tout seul.
 - **Police** : les tokens demandent « Atlassian Sans », que l'iframe ne reçoit pas (elle retombait sur Segoe UI). Atlassian Sans est dérivée d'Inter : le panneau embarque Inter (licence SIL OFL, `static/fonts/`, 133 Ko) sous le nom de famille « Atlassian Sans ». Les tokens la trouvent sans aucun appel externe, donc sans perdre Runs on Atlassian.
+  Le premier rendu attend cette police, une seconde au plus (`static/font.ts`). Forge mesure la hauteur du cadre quand le contenu change, pas quand une police arrive en retard. Inter est plus large que Segoe UI : sans cette attente, la dernière ligne du panneau était coupée.
 
 ## 2. Fondations à respecter
 - **Couleurs** : `color.text` (corps), `color.text.subtle` / `color.text.subtlest` (secondaire), `color.link`, `color.border`, `color.icon.discovery` (marque IA). Choisir un token pour son **sens**, jamais pour sa teinte. Aucune information portée par la couleur seule : chaque statut a un libellé.
