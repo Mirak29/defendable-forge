@@ -61,7 +61,7 @@ Studied, then applied on 2026-12-09. Sources: atlassian.design (foundations, con
 | Quote | `Text` with a left border | `color.text.subtle`, typographic quotation marks |
 | Share | `Heading` + bordered `Box` + `Button` | under the summary, "Tell your reviewers (optional)": the badge word for word as reviewers see it (✓ check name, then its message), that answers and notes stay private, then "Show to reviewers" (`primary`), or "Stop showing" (`default`) once shared |
 
-**Merge check.** Sharing feeds a `bitbucket:mergeCheck` named "Explained by the author" (the name says what a ✓ means), to add as not required, so it never blocks. Shared and on the current commit, it passes with "Explained on commit …" and up to three points marked Revisit, by topic, file and line. Otherwise it fails with "Not explained yet" or "explained an earlier commit". An app cannot refresh a check: it runs on push, approval changes and merge, and a failed check can be re-run by hand, which is why the unshared state is a failure.
+**Merge check.** Sharing feeds a `bitbucket:mergeCheck` named "Explained by the author" (the name says what a ✓ means), to add as not required, so it never blocks. Shared and on the current commit, it passes with "Explained on commit …" and up to three points marked Revisit, by topic, file and line. Otherwise it fails with "Not explained yet" or "explained an earlier commit". An app cannot refresh a check: it runs on push and approval changes (not at merge, which would only list it twice), and a failed check can be re-run by hand, which is why the unshared state is a failure.
 
 ## 5. Behaviours reviewed
 - The microphone is requested on the click on Explain my changes, not in the middle of the first question.

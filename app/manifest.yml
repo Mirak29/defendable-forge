@@ -24,7 +24,6 @@ modules:
       triggers:
         - on-code-pushed
         - on-reviewer-status-changed
-        - on-merge
   llm:
     - key: main-llm
       model:
