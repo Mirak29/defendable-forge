@@ -12,6 +12,7 @@ import { toolArguments, checkPlan, checkMove, checkSummary, checkHeard } from '.
 import { vocabularyOf } from './vocabulary'
 import { newSession, applyMove, share } from './session'
 import { runCheck } from './merge-check'
+import { previewOf } from './badge'
 import { field } from './field'
 import { sessionKey, contextKey } from './store'
 import { Problem, type PrContext, type Reply, type Session, type SessionView, type Where } from './types'
@@ -80,6 +81,7 @@ function view(session: Session | undefined | null): SessionView | null {
     vocabulary: session.vocabulary ?? [],
     prUrl: session.prUrl ?? null,
     shared: session.shared === true,
+    badge: previewOf(session),
   }
 }
 

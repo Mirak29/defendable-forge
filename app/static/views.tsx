@@ -16,10 +16,11 @@ import { Box, Inline, Stack, Text, xcss } from '@atlaskit/primitives'
 import { token } from '@atlaskit/tokens'
 import MicrophoneIcon from '@atlaskit/icon/core/microphone'
 import AiSparkleIcon from '@atlaskit/icon/core/ai-sparkle'
+import CheckCircleIcon from '@atlaskit/icon/core/check-circle'
 import type { Copy, Message } from './copy'
 import { byPriority, diffLink } from './summary'
 import type { VoiceState } from './interview'
-import type { ProblemCode, Status, Summary, SummaryItem } from '../src/types'
+import type { BadgePreview, ProblemCode, Status, Summary, SummaryItem } from '../src/types'
 
 export type { Copy }
 
@@ -156,7 +157,7 @@ export const ConfirmStartOver = ({ t, message, onConfirm, onCancel }: ConfirmPro
       <Button appearance="danger" onClick={onConfirm}>
         {t.startOver}
       </Button>
-      <Button appearance="subtle" onClick={onCancel} autoFocus>
+      <Button onClick={onCancel} autoFocus>
         {t.cancel}
       </Button>
     </ButtonGroup>
@@ -250,11 +251,11 @@ function AnswerActions({ t, voice, thinking, draft, canListen, onSend, onPause, 
               {t.pause}
             </Button>
           ))}
-        <Button appearance="subtle" onClick={onRepeat} isDisabled={thinking}>
+        <Button onClick={onRepeat} isDisabled={thinking}>
           {t.repeat}
         </Button>
       </ButtonGroup>
-      <Button appearance="subtle" onClick={onStartOver} isDisabled={thinking}>
+      <Button onClick={onStartOver} isDisabled={thinking}>
         {t.startOver}
       </Button>
     </Inline>
@@ -304,17 +305,32 @@ function SummaryPoint({ t, item, prUrl, onOpen }: PointProps) {
   )
 }
 
-type ShareProps = { shared: boolean; busy: boolean; onChange: (shared: boolean) => void }
+type ShareProps = { badge: BadgePreview; shared: boolean; busy: boolean; onChange: (shared: boolean) => void }
 
-/** The author's choice to show reviewers their badge in the merge check. */
-function ShareBadge({ t, shared, busy, onChange }: ShareProps & { t: Copy }) {
+/** The author's choice to show reviewers their badge, with the badge itself word for word. */
+function ShareBadge({ t, badge, shared, busy, onChange }: ShareProps & { t: Copy }) {
   return (
     <Stack space="space.100">
+      <Heading size="xxsmall" as="h4">
+        {t.share.title}
+      </Heading>
       <Text as="p" role="status">
         {shared ? t.share.shared : t.share.offer}
       </Text>
+      <Box xcss={pointStyles}>
+        <Stack space="space.050">
+          <Inline space="space.075" alignBlock="center">
+            <CheckCircleIcon label="" color={token('color.icon.success')} size="small" />
+            <Text weight="bold">{badge.name}</Text>
+          </Inline>
+          <Text as="p">{badge.message}</Text>
+        </Stack>
+      </Box>
+      <Text size="small" color="color.text.subtlest">
+        {shared ? `${t.share.private} ${t.share.refresh}` : t.share.private}
+      </Text>
       <Inline>
-        <Button appearance={shared ? 'subtle' : 'default'} isLoading={busy} onClick={() => onChange(!shared)}>
+        <Button appearance={shared ? 'default' : 'primary'} isLoading={busy} onClick={() => onChange(!shared)}>
           {shared ? t.share.stop : t.share.button}
         </Button>
       </Inline>
@@ -327,7 +343,7 @@ type SummaryProps = {
   summary: Summary
   prUrl: string | null
   confirming: boolean
-  share: ShareProps
+  share: ShareProps | null
   onOpen: (url: string) => void
   onStartOver: () => void
   onConfirm: () => void
@@ -354,12 +370,12 @@ export function SummaryView({ t, summary, prUrl, confirming, share, onOpen, onSt
           <SummaryPoint key={item.questionId} t={t} item={item} prUrl={prUrl} onOpen={onOpen} />
         ))}
       </Stack>
-      <ShareBadge t={t} {...share} />
+      {share && <ShareBadge t={t} {...share} />}
       {confirming ? (
         <ConfirmStartOver t={t} message={t.confirmSummary} onConfirm={onConfirm} onCancel={onCancel} />
       ) : (
         <Inline>
-          <Button appearance="subtle" onClick={onStartOver}>
+          <Button onClick={onStartOver}>
             {t.startOver}
           </Button>
         </Inline>

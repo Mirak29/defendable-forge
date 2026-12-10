@@ -33,7 +33,7 @@ test('the check reads the author’s own session for this pull request', async (
   })
   assert.deepEqual(asked, ['/2.0/repositories/%7Bws%7D/%7Brepo%7D/pullrequests/7', 'session:author-1:repo:7'])
   assert.equal(badge.success, true)
-  assert.match(badge.message, /^The author explained these changes \(commit abc1234\)\./)
+  assert.match(badge.message, /^Explained on commit abc1234\./)
 })
 
 test('an unreadable pull request or a malformed event fails the check with a way out', async () => {

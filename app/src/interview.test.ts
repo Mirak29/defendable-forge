@@ -15,6 +15,7 @@ const session = (turns: Turns, status: SessionView['status'] = 'asking'): Sessio
   vocabulary: [],
   prUrl: null,
   shared: false,
+  badge: null,
 })
 
 const first: Turns = [{ role: 'ai', lead: 'Hello.', text: 'Why retry?' }]

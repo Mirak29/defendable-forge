@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { badgeOf } from './badge'
+import { badgeOf, previewOf, CHECK_NAME } from './badge'
 import type { Session, SummaryItem } from './types'
 
 const point = (topic: string, file: string, line: number | null, status: SummaryItem['status']): SummaryItem => ({
@@ -54,14 +54,14 @@ test('a shared explanation of the current commit passes and names only the point
   assert.equal(badge.success, true)
   assert.equal(
     badge.message,
-    'The author explained these changes (commit a1b2c3d). Worth a look: Money rule for refunds (src/payments/webhook.ts:26), Personal data in logs (src/payments/webhook.ts:15).',
+    'Explained on commit a1b2c3d. Worth a look: Money rule for refunds (src/payments/webhook.ts:26), Personal data in logs (src/payments/webhook.ts:15).',
   )
   assert.doesNotMatch(badge.message, /private|Goal/)
 })
 
 test('with nothing to revisit the badge says so', () => {
   const badge = badgeOf(done([point('Goal', 'src/a.ts', 3, 'clear')]), 'a1b2c3d4e5f6')
-  assert.equal(badge.message, 'The author explained these changes (commit a1b2c3d). Nothing flagged to re-check.')
+  assert.equal(badge.message, 'Explained on commit a1b2c3d. Nothing flagged to re-check.')
 })
 
 test('a point without a line names its file only, and a long list stays short', () => {
@@ -73,5 +73,21 @@ test('a point without a line names its file only, and a long list stays short', 
 test('an explanation of an earlier commit fails and asks for the new changes', () => {
   const badge = badgeOf(done([]), 'ffffffffffff')
   assert.equal(badge.success, false)
-  assert.equal(badge.message, 'The author explained an earlier commit. They can explain the new changes in the Defendable panel.')
+  assert.equal(badge.message, 'The author explained an earlier commit, not the latest changes. They can explain them again in the Defendable panel.')
+})
+
+test('the author sees word for word what reviewers would see, before sharing', () => {
+  const session = done([point('Money rule for refunds', 'src/payments/webhook.ts', 26, 'recheck')], { shared: false })
+  assert.deepEqual(previewOf(session), {
+    name: CHECK_NAME,
+    message: 'Explained on commit a1b2c3d. Worth a look: Money rule for refunds (src/payments/webhook.ts:26).',
+  })
+  assert.equal(CHECK_NAME, 'Explained by the author')
+  assert.equal(previewOf(done([], { status: 'summarizing' })), null)
+})
+
+test('the check in Bitbucket carries the same name the author is shown', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const manifest = await readFile(new URL('../manifest.yml', import.meta.url), 'utf8')
+  assert.match(manifest, new RegExp(`name: ${CHECK_NAME}\r?\n`))
 })

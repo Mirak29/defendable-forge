@@ -18,7 +18,7 @@ modules:
   # Add it as not required: it informs reviewers and never blocks a merge.
   bitbucket:mergeCheck:
     - key: defendable-check
-      name: Defendable
+      name: Explained by the author
       description: Shows whether the author explained the changes, and where to look. Add it as not required.
       function: check
       triggers:

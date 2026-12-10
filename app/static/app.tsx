@@ -75,7 +75,7 @@ function Screen({ interview, state, t, problem, startOver }: ScreenProps) {
     return (
       <>
         <SummaryView t={t} summary={session.summary} prUrl={session.prUrl}
-          share={{ shared: session.shared, busy: state.busy === 'share', onChange: (on) => void interview.share(on) }}
+          share={session.badge && { badge: session.badge, shared: session.shared, busy: state.busy === 'share', onChange: (on) => void interview.share(on) }}
           onOpen={(url) => void router.navigate(url)} {...startOver} />
         {problem}
       </>

@@ -104,7 +104,12 @@ export type SessionView = {
   prUrl: string | null
   /** reviewers see the author's badge in the merge check */
   shared: boolean
+  /** what reviewers see, or would see once shared; null until there is a summary */
+  badge: BadgePreview | null
 }
+
+/** What reviewers see in the pull request: the merge check's name and its message. */
+export type BadgePreview = { name: string; message: string }
 
 /**
  * Why a request failed, as the panel explains it.
