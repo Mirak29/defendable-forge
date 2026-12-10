@@ -97,6 +97,7 @@ function Talking({ interview, state, session, t, problem, startOver }: ScreenPro
       draft={state.draft}
       help={helpText(t, { thinking, voice: state.voice, silent: state.silent, typed: Boolean(state.draft.trim()), blocked: state.blocked })}
       canListen={canListen}
+      blocked={state.blocked}
       notice={
         <>
           {state.mic && <Notice appearance="warning" message={micProblemOf(state.mic, t.mic)} />}

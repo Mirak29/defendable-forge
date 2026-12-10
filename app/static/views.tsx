@@ -193,6 +193,8 @@ type ConversationProps = {
   draft: string
   help: string
   canListen: boolean
+  /** the microphone was refused: the answer is typed */
+  blocked: boolean
   confirming: boolean
   notice?: ReactNode
   onDraft: (value: string) => void
@@ -219,7 +221,7 @@ export const Conversation = (props: ConversationProps) => (
 )
 
 /** The answer as it is heard or typed, and what the person can do now. */
-function Answer({ t, draft, thinking, canListen, help, onDraft, onSend }: ConversationProps) {
+function Answer({ t, draft, thinking, canListen, blocked, help, onDraft, onSend }: ConversationProps) {
   const sendOnShortcut = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
       event.preventDefault()
@@ -237,7 +239,7 @@ function Answer({ t, draft, thinking, canListen, help, onDraft, onSend }: Conver
         maxHeight="240px"
         value={draft}
         isReadOnly={thinking}
-        placeholder={canListen ? t.placeholder.voice : t.placeholder.typing}
+        placeholder={canListen && !blocked ? t.placeholder.voice : t.placeholder.typing}
         onChange={(event) => onDraft(event.currentTarget.value)}
         onKeyDown={sendOnShortcut}
       />

@@ -113,6 +113,7 @@ const conversation = {
   question: SAMPLE.q1,
   draft: '',
   canListen: true,
+  blocked: false,
   confirming: false,
   thinking: false,
   onDraft: noop,
