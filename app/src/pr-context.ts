@@ -1,8 +1,11 @@
 // Everything the interviewer reads about one pull request, from Bitbucket:
 // what the author says it does (title, description, commits), what it does
-// (the diff), and the team's own rules (README, CONTRIBUTING, docs/*.md).
+// (the diff), the team's own rules (README, CONTRIBUTING, docs/*.md), and the
+// existing code the change relies on or affects (related-code.ts).
 // `get(path)` performs one GET on the Bitbucket REST API; it is injected so
 // this module needs no network to test.
+import { changedFiles } from './diff'
+import { gatherRelated } from './related-code'
 import type { PrContext } from './types'
 
 export const MAX_DOC_CHARS = 6000
@@ -59,16 +62,23 @@ export async function gatherContext(
     json<Listing<{ message: string }>>(get, `${base}/pullrequests/${enc(prId)}/commits?pagelen=20`),
     json<Listing<{ type: string; path: string }>>(get, `${base}/src/${ref}/docs/?max_depth=3&pagelen=50`),
   ])
+  const diff = diffRes.status === 200 ? diffRes.text.slice(0, MAX_DIFF_CHARS) : ''
+  const [docs, related] = await Promise.all([readDocs(get, base, ref, folder), readRelated(get, base, pr, diff)])
+  return { ...about(pr), commits: values(commits).map((c) => c.message.trim()), diff, docs, related }
+}
+
+/** The root docs and a few Markdown files of docs/, skipping those that cannot be read. */
+async function readDocs(get: Get, base: string, ref: string, folder: Listing<{ type: string; path: string }> | null) {
   const folderDocs = values(folder)
     .filter((v) => v.type === 'commit_file' && v.path.endsWith('.md'))
     .slice(0, MAX_DOCS_IN_FOLDER)
     .map((v) => v.path)
   const docs = await Promise.all([...ROOT_DOCS, ...folderDocs].map((path) => doc(get, base, ref, path)))
+  return docs.filter((d): d is { path: string; text: string } => d !== null)
+}
 
-  return {
-    ...about(pr),
-    commits: values(commits).map((c) => c.message.trim()),
-    diff: diffRes.status === 200 ? diffRes.text.slice(0, MAX_DIFF_CHARS) : '',
-    docs: docs.filter((d): d is { path: string; text: string } => d !== null),
-  }
+/** The existing code linked to the change, read as the pull request leaves it: at its own commit. */
+function readRelated(get: Get, base: string, pr: PullRequest, diff: string) {
+  const head = pr.source?.commit?.hash
+  return head ? gatherRelated(get, base, enc(head), changedFiles(diff).map((f) => f.file)) : Promise.resolve([])
 }

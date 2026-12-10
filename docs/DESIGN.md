@@ -46,7 +46,7 @@ Forge le traduit selon la langue de Bitbucket (`app/locales/`, l'anglais sert de
 | Élément | Composant Atlaskit | Réglage |
 |---|---|---|
 | Chargement du panneau | `Spinner` | `size="small"`, libellé accessible « Loading » |
-| Texte d'accueil | `Text` | `font.body` : quoi (quelques questions, à voix haute), combien de temps (deux minutes), ce qu'on obtient (un résumé privé) |
+| Texte d'accueil | `Text` | `font.body` : quoi (quelques questions, à voix haute), combien de temps (quelques minutes), ce qu'on obtient (un résumé privé) |
 | Démarrer | `Button` | `primary`, « Explain my changes », icône micro si la voix est disponible ; en premier sur la ligne |
 | Langue | `Radio` en ligne à côté du bouton | groupe nommé pour les lecteurs d'écran (`Box role="radiogroup"`, « Language »), sans légende visible ; passe sous le bouton si la place manque ; pas de `Select`, dont le menu était coupé par l'iframe |
 | Attente longue | `Spinner` + `Text` | « Reading your pull request… » / « Writing your summary… » + « This can take up to 30 seconds. » |

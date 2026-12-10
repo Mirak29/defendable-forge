@@ -4,7 +4,7 @@
 import type { ChangedFile, Move, PlanQuestion, Status, Summary } from './types'
 
 export const MIN_QUESTIONS = 3
-export const MAX_QUESTIONS = 5
+export const MAX_QUESTIONS = 10
 export const STATUSES: readonly Status[] = ['clear', 'recheck', 'not_discussed']
 
 type Raw = Record<string, unknown>
@@ -21,7 +21,7 @@ export function toolArguments(response: unknown, name: string): Raw {
   return typeof args === 'string' ? record(JSON.parse(args)) : record(args)
 }
 
-/** Keeps 3 to 5 questions on files of the diff; a line outside it is cleared. */
+/** Keeps 3 to 10 questions on files of the diff; a line outside it is cleared. */
 export function checkPlan(raw: unknown, files: ChangedFile[]): [PlanQuestion, ...PlanQuestion[]] {
   const byFile = new Map(files.map((f) => [f.file, new Set(f.lines)]))
   const kept: PlanQuestion[] = list(record(raw).questions)

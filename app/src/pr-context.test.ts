@@ -66,3 +66,15 @@ test('the pull request itself must be readable', async () => {
   const { get } = fakeBitbucket({})
   await assert.rejects(gatherContext(get, { workspaceId: '{ws}', repoUuid: '{repo}', prId: 1 }), /pull request: 404/)
 })
+
+test('reads the existing code linked to the changed files, at the commit of the pull request', async () => {
+  const { get } = fakeBitbucket({
+    [`${base}/pullrequests/1`]: pr,
+    [`${base}/pullrequests/1/diff`]: 'diff --git a/src/a.ts b/src/a.ts\n+++ b/src/a.ts\n@@ -1 +1 @@\n+run()\n',
+    [`${base}/src/abc123/src/a.ts`]: "import { run } from './b'\n",
+    [`${base}/src/abc123/src/?pagelen=100`]: JSON.stringify({ values: [{ type: 'commit_file', path: 'src/a.ts' }, { type: 'commit_file', path: 'src/b.ts' }] }),
+    [`${base}/src/abc123/src/b.ts`]: 'export const run = () => {}',
+  })
+  const context = await gatherContext(get, { workspaceId: '{ws}', repoUuid: '{repo}', prId: 1 })
+  assert.deepEqual(context.related, [{ path: 'src/b.ts', why: 'imported by src/a.ts', text: 'export const run = () => {}' }])
+})

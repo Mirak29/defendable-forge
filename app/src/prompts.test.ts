@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { planMessages, moveMessages, summaryMessages, TOOLS, type ChatMessage } from './prompts'
+import { planMessages, moveMessages, summaryMessages, questionCount, TOOLS, type ChatMessage } from './prompts'
 import { newSession, applyMove } from './session'
 import type { PlanQuestion, PrContext } from './types'
 
@@ -12,6 +12,7 @@ const context: PrContext = {
   commits: ['feat: retry\n\nlong body'],
   docs: [{ path: 'CONTRIBUTING.md', text: 'Webhooks answer within 5 seconds.' }],
   diff: 'diff --git a/w.ts b/w.ts\n+++ b/w.ts\n@@ -0,0 +1 @@\n+retry()\n',
+  related: [{ path: 'src/client.ts', why: 'imported by w.ts', text: 'It fails with a 503 during deployments.' }],
 }
 
 const contentOf = (messages: ChatMessage[], index: number) => messages[index]?.content ?? ''
@@ -54,4 +55,19 @@ test('the transcript keeps what the interviewer said before each question, so re
   const opened = newSession({ id: 's', accountId: 'x', repoUuid: 'r', prId: 1, lang: 'en', plan, now: 0 })
   const session = applyMove(opened, 'yes', { decision: 'next', reaction: 'Got it.' }, 1)
   assert.match(contentOf(moveMessages(session, context, 'no'), 1), /^Interviewer \[q2\]: Got it\. b\?$/m)
+})
+
+test('the plan request shows the existing code linked to the change and asks for a number of questions', () => {
+  const [system, user] = [contentOf(planMessages(context, 'en'), 0), contentOf(planMessages(context, 'en'), 1)]
+  assert.match(user, /^## src\/client\.ts \(imported by w\.ts\)$/m)
+  assert.match(user, /It fails with a 503 during deployments\./)
+  assert.match(system, /Ask 5 questions/)
+  assert.doesNotMatch(system, /\{count\}/)
+})
+
+test('a bigger change gets more questions, from 5 to 10', () => {
+  const added = (n: number) => 'diff --git a/w.ts b/w.ts\n+++ b/w.ts\n@@ -0,0 +1 @@\n' + '+x\n'.repeat(n)
+  assert.equal(questionCount(added(1)), 5)
+  assert.equal(questionCount(added(80)), 7)
+  assert.equal(questionCount(added(5000)), 10)
 })

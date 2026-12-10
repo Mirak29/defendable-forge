@@ -15,6 +15,8 @@ export type PrContext = {
   commits: string[]
   diff: string
   docs: { path: string; text: string }[]
+  /** existing code linked to the change (see related-code.ts); absent from contexts saved before it existed */
+  related?: { path: string; why: string; text: string }[]
 }
 
 /** One planned question, tied to a place in the diff. */

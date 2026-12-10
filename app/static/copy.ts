@@ -53,7 +53,7 @@ export const LANG_NAMES: Record<Lang, string> = { en: 'English', fr: 'Français'
 export const COPY: Record<Lang, Copy> = {
   en: {
     loading: 'Loading',
-    intro: 'Answer a few questions about your changes, out loud, in about two minutes. Then get a private summary of what to re-check.',
+    intro: 'Answer some questions about your changes, out loud, in a few minutes. Then get a private summary of what to re-check.',
     privacy: 'Only you can see your answers and the summary.',
     voiceNote: 'Your browser’s speech service transcribes your voice.',
     noVoice: 'Voice answers need Chrome or Edge. In this browser, you type your answers.',
@@ -113,7 +113,7 @@ export const COPY: Record<Lang, Copy> = {
   fr: {
     loading: 'Chargement',
     intro:
-      'Réponds à voix haute à quelques questions sur tes changements, en deux minutes environ. Puis reçois un résumé privé de ce qu’il faut revoir.',
+      'Réponds à voix haute à des questions sur tes changements, en quelques minutes. Puis reçois un résumé privé de ce qu’il faut revoir.',
     privacy: 'Personne d’autre que toi ne voit tes réponses ni le résumé.',
     voiceNote: 'Ta voix est transcrite par le service vocal de ton navigateur.',
     noVoice: 'Les réponses vocales nécessitent Chrome ou Edge. Dans ce navigateur, tu tapes tes réponses.',
