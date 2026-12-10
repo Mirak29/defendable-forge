@@ -2,7 +2,7 @@
 // section around it (measured on bitbucket.org: 721 px wide, content flush
 // with the "Defendable" heading, chevron in a 24 px gutter). Not deployed:
 // run the "gallery" launch configuration, then open /dev/gallery.html,
-// with ?theme=dark for the dark theme and ?lang=fr for French.
+// with ?theme=dark for the dark theme.
 import '@atlaskit/css-reset'
 import { createRoot } from 'react-dom/client'
 import type { ReactNode } from 'react'
@@ -11,67 +11,51 @@ import { Box, Stack, Text, xcss } from '@atlaskit/primitives'
 import ChevronDownIcon from '@atlaskit/icon/core/chevron-down'
 import { COPY, micProblemOf } from '../static/copy'
 import { Conversation, Intro, Notice, Panel, SummaryView, Writing } from '../static/views'
-import type { Lang, Summary } from '../src/types'
-import enTexts from '../locales/en-US.json'
-import frTexts from '../locales/fr-FR.json'
+import type { Summary } from '../src/types'
 
 const params = new URLSearchParams(location.search)
-const lang: Lang = params.get('lang') === 'fr' ? 'fr' : 'en'
 const dark = params.get('theme') === 'dark'
-const t = COPY[lang]
+const t = COPY
 const noop = () => {}
 
 const SAMPLE = {
-  en: {
     opening: "Let's go through your pull request. There are no wrong answers, and only you will see this.",
     q1: 'Your description says shipping is retried five times with backoff. What does the webhook answer the payment provider while those retries run?',
     reaction: 'Got it.',
     q2: 'Two deliveries of the same event arrive a few milliseconds apart. Walk me through what happens.',
     draft: 'So the webhook waits for the retries to finish, and then it answers two hundred once shipping',
     overall: 'You know the retry path well. Re-read how the webhook answers while it retries, and how two close deliveries are handled.',
-  },
-  fr: {
-    opening: 'On parcourt ta pull request ensemble. Il n’y a pas de mauvaise réponse, et personne d’autre que toi ne verra cet échange.',
-    q1: 'Ta description dit que l’expédition est relancée cinq fois avec un délai croissant. Que répond le webhook au prestataire de paiement pendant ces relances ?',
-    reaction: 'D’accord.',
-    q2: 'Deux livraisons du même événement arrivent à quelques millisecondes d’écart. Raconte-moi ce qui se passe.',
-    draft: 'Alors le webhook attend que les relances soient terminées, puis il répond deux cents une fois que l’expédition',
-    overall: 'Tu maîtrises bien le chemin des relances. Revois ce que répond le webhook pendant les relances, et le cas de deux livraisons rapprochées.',
-  },
-}[lang]
+}
 
 const summary: Summary = {
   overall: SAMPLE.overall,
   items: [
     {
       questionId: 'q3',
-      topic: lang === 'fr' ? 'Remboursements partiels' : 'Partial refunds',
+      topic: 'Partial refunds',
       file: 'src/payments/webhook.ts',
       line: 41,
       status: 'not_discussed',
-      note: lang === 'fr' ? 'On n’a pas eu le temps d’en parler. Relis comment le montant est mis à jour.' : 'You didn’t get to this one. Re-read how the amount is updated.',
+      note: 'You didn’t get to this one. Re-read how the amount is updated.',
       quote: '',
     },
     {
       questionId: 'q1',
-      topic: lang === 'fr' ? 'Réponse pendant les relances' : 'Answer while retrying',
+      topic: 'Answer while retrying',
       file: 'src/payments/webhook.ts',
       line: 20,
       status: 'recheck',
-      note:
-        lang === 'fr'
-          ? 'Le webhook attend la fin des relances avant de répondre, ce qui peut dépasser les 5 secondes de CONTRIBUTING.md.'
-          : 'The webhook waits for every retry before it answers, which can take longer than the 5 seconds CONTRIBUTING.md allows.',
+      note: 'The webhook waits for every retry before it answers, which can take longer than the 5 seconds CONTRIBUTING.md allows.',
       quote: SAMPLE.draft,
     },
     {
       questionId: 'q2',
-      topic: lang === 'fr' ? 'Événements en double' : 'Duplicate events',
+      topic: 'Duplicate events',
       file: 'src/payments/webhook.ts',
       line: 9,
       status: 'clear',
-      note: lang === 'fr' ? 'Tu as expliqué comment l’identifiant d’événement évite le double traitement.' : 'You explained how the event id stops a second run.',
-      quote: lang === 'fr' ? 'on garde les identifiants déjà vus' : 'we keep the ids we have already seen',
+      note: 'You explained how the event id stops a second run.',
+      quote: 'we keep the ids we have already seen',
     },
   ],
 }
@@ -126,13 +110,12 @@ const conversation = {
   onCancel: noop,
 }
 
-// The panel header comes from the manifest's translation files, so the
-// gallery always shows the title Bitbucket will show.
-const PANEL_TITLE: Record<Lang, string> = { en: enTexts.panel.title, fr: frTexts.panel.title }
+// The panel header, as the manifest sets it.
+const PANEL_TITLE = 'Defendable: explain before you merge'
 
 const states: [string, ReactNode][] = [
-  ['Intro', <Intro t={t} lang={lang} canListen preparing={false} onLang={noop} onStart={noop} />],
-  ['Intro, reading the pull request', <Intro t={t} lang={lang} canListen preparing onLang={noop} onStart={noop} />],
+  ['Intro', <Intro t={t} canListen preparing={false} onStart={noop} />],
+  ['Intro, reading the pull request', <Intro t={t} canListen preparing onStart={noop} />],
   ['Speaking the first question', <Conversation {...conversation} voice="speaking" help={t.help.speaking} />],
   [
     'Listening, live transcript',
@@ -158,7 +141,7 @@ const states: [string, ReactNode][] = [
   [
     'Error',
     <>
-      <Intro t={t} lang={lang} canListen preparing={false} onLang={noop} onStart={noop} />
+      <Intro t={t} canListen preparing={false} onStart={noop} />
       <Notice appearance="error" message={t.problems.unexpected} action={{ label: t.tryAgain, onClick: noop }} />
     </>,
   ],
@@ -179,7 +162,7 @@ function Gallery() {
         </Section>
         {states.map(([caption, view], index) =>
           only === null || String(index) === only ? (
-            <Section key={index} title={PANEL_TITLE[lang]} caption={`${index}. ${caption}`}>
+            <Section key={index} title={PANEL_TITLE} caption={`${index}. ${caption}`}>
               <Panel>{view}</Panel>
             </Section>
           ) : null,

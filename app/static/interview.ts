@@ -6,15 +6,13 @@ import { isRefused } from './copy'
 import { joinAnswer, pauseToCheck } from './turn-taking'
 import { spoken } from '../src/session'
 import type { Listener, listen, speak } from './voice'
-import type { Lang, ProblemCode, Reply, SessionView, Turn } from '../src/types'
+import type { ProblemCode, Reply, SessionView, Turn } from '../src/types'
 
 export type Busy = '' | 'load' | 'plan' | 'think' | 'commit' | 'summary' | 'reset'
 export type VoiceState = 'idle' | 'speaking' | 'listening' | 'paused'
 export type Failure = { code: ProblemCode; retry: () => void }
 
 export type InterviewState = {
-  /** the language chosen for a new conversation */
-  lang: Lang
   session: SessionView | null
   busy: Busy
   voice: VoiceState
@@ -56,11 +54,8 @@ export class Interview {
   private speechRun = 0
   private summaryAsked: string | null = null
 
-  constructor(
-    lang: Lang,
-    private readonly deps: Deps,
-  ) {
-    this.state = { lang, session: null, busy: 'load', voice: 'idle', draft: '', failure: null, mic: null, blocked: false, silent: false }
+  constructor(private readonly deps: Deps) {
+    this.state = { session: null, busy: 'load', voice: 'idle', draft: '', failure: null, mic: null, blocked: false, silent: false }
   }
 
   /** For React's useSyncExternalStore. */
@@ -85,20 +80,16 @@ export class Interview {
     // A conversation under way comes back paused: the browser needs a click
     // before it may speak or listen again.
     this.spokenTurns = found?.turns.length ?? 0
-    this.set({ busy: '', lang: found?.lang ?? this.state.lang })
+    this.set({ busy: '' })
     this.adopt(found)
     this.set({ voice: this.resting() })
-  }
-
-  chooseLang(lang: Lang) {
-    this.set({ lang })
   }
 
   async start() {
     this.set({ busy: 'plan', failure: null, mic: null })
     const { deps } = this
     const [result, mic] = await Promise.all([
-      deps.ask('session:start', { lang: this.state.lang }),
+      deps.ask('session:start'),
       // Asked as soon as they choose to talk, not in the middle of the first question.
       deps.canListen ? deps.askForMicrophone() : null,
     ])
@@ -190,7 +181,7 @@ export class Interview {
     this.quiet()
     const run = this.speechRun
     this.set({ voice: 'speaking' })
-    await this.deps.speak(spoken(turn), this.state.session?.lang ?? this.state.lang)
+    await this.deps.speak(spoken(turn))
     if (run !== this.speechRun) return // paused, repeated or answered meanwhile
     if (this.deps.canListen && !this.state.blocked && this.state.session?.status === 'asking') this.startListening()
     else this.set({ voice: this.resting() })
@@ -204,7 +195,6 @@ export class Interview {
     this.heard = { last: Date.now(), since: Date.now(), any: false, resumed: Boolean(before.trim()) }
     this.set({ silent: false, mic: null })
     this.listener = this.deps.listen(
-      current.lang,
       (text) => this.hear(joinAnswer(before, text)),
       (code) => this.lose(code),
       current.vocabulary,

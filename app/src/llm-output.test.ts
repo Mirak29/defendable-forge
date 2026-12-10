@@ -89,13 +89,13 @@ test('a summary keeps one known status per planned question', () => {
   ])
 })
 
-test('a question that asks two things is compound, in English or French', () => {
-  assert.equal(isCompound('Comment le montant est-il calculé, et que donne-t-il pour 19,99 ?'), true)
-  assert.equal(isCompound('How long does it take, and what does the provider do meanwhile?'), true)
+test('a question that asks two things is compound', () => {
+  assert.equal(isCompound('How is the refund computed, and what does it give for 19.99 at fifty percent?'), true)
+  assert.equal(isCompound('How long does it take and what does the provider do meanwhile?'), true)
   assert.equal(isCompound('Why retry here? What else could you do?'), true)
-  assert.equal(isCompound('Pendant que les tentatives se déroulent, que voit le fournisseur ?'), false)
+  assert.equal(isCompound('While the retries run, what does the payment provider see?'), false)
   assert.equal(isCompound('Why keep the ids in memory and not in the database?'), false)
-  assert.equal(isCompound('Que se passe-t-il si le paiement et le remboursement arrivent ensemble ?'), false)
+  assert.equal(isCompound('What happens if the payment and the refund arrive together?'), false)
 })
 
 test('a plan opens with the easy question, then takes turns: code around, a choice, what happens when', () => {

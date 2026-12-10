@@ -1,5 +1,5 @@
 // Serves the gallery of panel states, rebuilt on each request:
-// http://localhost:5199/dev/gallery.html (?theme=dark, ?lang=fr, ?state=<n>).
+// http://localhost:5199/dev/gallery.html (?theme=dark, ?state=<n>).
 import * as esbuild from 'esbuild'
 import { fileURLToPath } from 'node:url'
 

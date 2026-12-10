@@ -18,10 +18,9 @@ const context: PrContext = {
 const contentOf = (messages: ChatMessage[], index: number) => messages[index]?.content ?? ''
 
 test('the plan request carries the description, the rules and the numbered diff, framed as data', () => {
-  const messages = planMessages(context, 'fr')
+  const messages = planMessages(context)
   const [system, user] = [contentOf(messages, 0), contentOf(messages, 1)]
-  assert.match(system, /in French/)
-  assert.doesNotMatch(system, /\{language\}/)
+  assert.doesNotMatch(system, /\{\w+\}/)
   assert.match(user, /^<pull_request>/)
   assert.match(user, /Handles duplicates safely\./)
   assert.match(user, /Webhooks answer within 5 seconds\./)
@@ -32,7 +31,7 @@ test('the plan request carries the description, the rules and the numbered diff,
 test('the move request names the current question, whether the answer is final, and the answer', () => {
   const question = (t: string, i: number): PlanQuestion => ({ id: `q${i + 1}`, topic: t, file: 'w.ts', line: 1, question: `${t}?` })
   const plan: [PlanQuestion, ...PlanQuestion[]] = [question('a', 0), question('b', 1), question('c', 2)]
-  const session = newSession({ id: 's', accountId: 'x', repoUuid: 'r', prId: 1, lang: 'en', plan, now: 0 })
+  const session = newSession({ id: 's', accountId: 'x', repoUuid: 'r', prId: 1, plan, now: 0 })
   const move = contentOf(moveMessages(session, context, 'it retries five times'), 1)
   assert.match(move, /# Current question \(q1, about w\.ts line 1: a\)/)
   assert.match(move, /^Final answer: not sure/m)
@@ -52,13 +51,13 @@ test('every tool is a function with required fields', () => {
 test('the transcript keeps what the interviewer said before each question, so reactions can vary', () => {
   const question = (t: string, i: number): PlanQuestion => ({ id: `q${i + 1}`, topic: t, file: 'w.ts', line: 1, question: `${t}?` })
   const plan: [PlanQuestion, ...PlanQuestion[]] = [question('a', 0), question('b', 1), question('c', 2)]
-  const opened = newSession({ id: 's', accountId: 'x', repoUuid: 'r', prId: 1, lang: 'en', plan, now: 0 })
+  const opened = newSession({ id: 's', accountId: 'x', repoUuid: 'r', prId: 1, plan, now: 0 })
   const session = applyMove(opened, 'yes', { decision: 'next', reaction: 'Got it.' }, 1)
   assert.match(contentOf(moveMessages(session, context, 'no'), 1), /^Interviewer \[q2\]: Got it\. b\?$/m)
 })
 
 test('the plan request shows the existing code linked to the change and asks for a number of questions', () => {
-  const [system, user] = [contentOf(planMessages(context, 'en'), 0), contentOf(planMessages(context, 'en'), 1)]
+  const [system, user] = [contentOf(planMessages(context), 0), contentOf(planMessages(context), 1)]
   assert.match(user, /^## src\/client\.ts \(imported by w\.ts\)$/m)
   assert.match(user, /It fails with a 503 during deployments\./)
   assert.match(system, /Ask 5 questions/)

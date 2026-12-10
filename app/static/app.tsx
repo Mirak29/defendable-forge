@@ -6,7 +6,7 @@ import { canListen, listen, speak, stopSpeaking } from './voice'
 import { COPY, micProblemOf, shortcutKey } from './copy'
 import { Interview, type Deps, type InterviewState, type VoiceState } from './interview'
 import { Conversation, Intro, Loading, Notice, Panel, ProblemNotice, SummaryView, Writing, type Copy } from './views'
-import type { Lang, Reply, SessionView } from '../src/types'
+import type { Reply, SessionView } from '../src/types'
 
 const SHORTCUT = shortcutKey(navigator.platform)
 
@@ -33,8 +33,8 @@ const BROWSER: Deps = {
 type StartOver = { confirming: boolean; onStartOver: () => void; onConfirm: () => void; onCancel: () => void }
 type ScreenProps = { interview: Interview; state: InterviewState; t: Copy; problem: ReactNode; startOver: StartOver }
 
-export function App({ locale }: { locale: Lang }) {
-  const [interview] = useState(() => new Interview(locale, BROWSER))
+export function App() {
+  const [interview] = useState(() => new Interview(BROWSER))
   const state = useSyncExternalStore(interview.subscribe, interview.getState)
   const [confirming, setConfirming] = useState(false)
   useEffect(() => {
@@ -42,7 +42,7 @@ export function App({ locale }: { locale: Lang }) {
     return () => interview.dispose()
   }, [interview])
 
-  const t = COPY[state.session?.lang ?? state.lang]
+  const t = COPY
   const confirm = () => {
     setConfirming(false)
     void interview.startOver()
@@ -66,7 +66,7 @@ function Screen({ interview, state, t, problem, startOver }: ScreenProps) {
     const start = () => void interview.start()
     return (
       <>
-        <Intro t={t} lang={state.lang} canListen={canListen} preparing={state.busy === 'plan'} onLang={(lang) => interview.chooseLang(lang)} onStart={start} />
+        <Intro t={t} canListen={canListen} preparing={state.busy === 'plan'} onStart={start} />
         {problem}
       </>
     )

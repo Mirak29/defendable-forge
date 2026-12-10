@@ -1,7 +1,5 @@
 // The shapes shared by the server and the panel.
 
-export type Lang = 'en' | 'fr'
-
 /** A changed file of the pull request and the new-file lines it adds. */
 export type ChangedFile = { file: string; lines: number[] }
 
@@ -74,7 +72,6 @@ export type Session = {
   headCommit: string | null
   /** the pull request's page, to link the summary to the diff */
   prUrl?: string | null
-  lang: Lang
   plan: PlanQuestion[]
   /** spoken words of the code: they bias the speech recognition and help correct it */
   vocabulary: string[]
@@ -97,7 +94,6 @@ export type Session = {
 export type SessionView = {
   id: string
   status: Session['status']
-  lang: Lang
   turns: Pick<Turn, 'role' | 'lead' | 'text'>[]
   asked: number
   total: number
@@ -107,7 +103,7 @@ export type SessionView = {
 }
 
 /**
- * Why a request failed, as the panel explains it in the session's language.
+ * Why a request failed, as the panel explains it.
  * "unexpected" covers everything the person cannot act on.
  */
 export type ProblemCode = 'no_changes' | 'not_in_pr' | 'session_lost' | 'unexpected'

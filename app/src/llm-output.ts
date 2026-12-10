@@ -21,11 +21,10 @@ export function toolArguments(response: unknown, name: string): Raw {
   return typeof args === 'string' ? record(JSON.parse(args)) : record(args)
 }
 
-/** Words that open a question, after "and" or "et". */
-const ASKING =
-  /(?:,\s*|\s)(?:and|et)\s+(?:qu['’]|(?:que|quel|quelle|quels|quelles|comment|pourquoi|combien|où|quand|est-ce|what|how|why|which|when|where|who|does|do|did|is|are|would|could|can|will)(?=[\s'’-]|$))/i
+/** Words that open a question, after "and". */
+const ASKING = /(?:,\s*|\s)and\s+(?:what|how|why|which|when|where|who|does|do|did|is|are|would|could|can|will)\b/i
 
-/** Two questions in one: two question marks, or a second ask after "and" / "et". */
+/** Two questions in one: two question marks, or a second ask after "and". */
 export const isCompound = (question: string) => (question.match(/\?/g) ?? []).length > 1 || ASKING.test(question)
 
 /** The questions of the plan in the order asked: the opener, then each kind in turn. */

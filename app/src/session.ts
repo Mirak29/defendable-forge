@@ -2,19 +2,13 @@
 // A session asks the planned questions in order; each answer either earns
 // one short follow-up on the same question, or moves on to the next one.
 // After the last question the session waits for its summary.
-import type { Lang, Move, PlanQuestion, Session, Turn } from './types'
+import type { Move, PlanQuestion, Session, Turn } from './types'
 
 export const MAX_FOLLOW_UPS = 1
 
-const LINES: Record<Lang, { opening: string; closing: string }> = {
-  en: {
-    opening: "Let's go through your pull request. There are no wrong answers, and only you will see this.",
-    closing: "Thanks for walking me through it. I'm writing your summary now.",
-  },
-  fr: {
-    opening: 'On parcourt ta pull request ensemble. Il n’y a pas de mauvaise réponse, et personne d’autre que toi ne verra cet échange.',
-    closing: 'Merci pour tes explications. Je rédige ton résumé.',
-  },
+const LINES = {
+  opening: "Let's go through your pull request. There are no wrong answers, and only you will see this.",
+  closing: "Thanks for walking me through it. I'm writing your summary now.",
 }
 
 /** What the interviewer says aloud: its lead-in (welcome, reaction), then the question. */
@@ -25,7 +19,6 @@ type NewSession = {
   accountId: string
   repoUuid: string
   prId: number
-  lang: Lang
   /** at least one question: checkPlan guarantees three */
   plan: [PlanQuestion, ...PlanQuestion[]]
   vocabulary?: string[]
@@ -39,20 +32,19 @@ function say(text: string, questionId: string | null, at: number, lead = ''): Tu
 }
 
 /** A new session: the opening words, then the first planned question. */
-export function newSession({ id, accountId, repoUuid, prId, lang, plan, vocabulary = [], headCommit = null, now }: NewSession): Session {
+export function newSession({ id, accountId, repoUuid, prId, plan, vocabulary = [], headCommit = null, now }: NewSession): Session {
   return {
     id,
     accountId,
     repoUuid,
     prId,
     headCommit,
-    lang,
     plan,
     vocabulary,
     status: 'asking',
     current: 0,
     followUps: 0,
-    turns: [say(plan[0].question, plan[0].id, now, LINES[lang].opening)],
+    turns: [say(plan[0].question, plan[0].id, now, LINES.opening)],
     summary: null,
     createdAt: now,
     updatedAt: now,
@@ -78,7 +70,7 @@ export function applyMove(session: Session, answer: string, move: Move, now: num
       status: 'summarizing',
       current: next,
       followUps: 0,
-      turns: [...turns, say(LINES[session.lang].closing, null, now, reaction)],
+      turns: [...turns, say(LINES.closing, null, now, reaction)],
       updatedAt: now,
     }
   }

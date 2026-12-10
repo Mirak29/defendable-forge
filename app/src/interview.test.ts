@@ -8,7 +8,6 @@ type Turns = SessionView['turns']
 const session = (turns: Turns, status: SessionView['status'] = 'asking'): SessionView => ({
   id: 's1',
   status,
-  lang: 'en',
   turns,
   asked: 1,
   total: 4,
@@ -32,7 +31,7 @@ function world(replies: Record<string, Reply[]>) {
       return replies[name]?.shift() ?? {}
     },
     canListen: true,
-    listen: (_lang, onText) => {
+    listen: (onText) => {
       hear = onText
       return { stop: () => (hear = null) }
     },
@@ -48,7 +47,7 @@ const settle = () => new Promise((resolve) => setImmediate(resolve))
 
 test('the first question is read aloud with its welcome, then the panel listens', async () => {
   const w = world({ 'session:start': [{ session: session(first) }] })
-  const interview = new Interview('en', w.deps)
+  const interview = new Interview(w.deps)
   await interview.start()
   await settle()
   assert.deepEqual(w.said, ['Hello. Why retry?'])
@@ -58,7 +57,7 @@ test('the first question is read aloud with its welcome, then the panel listens'
 
 test('a conversation under way comes back paused, without reading the question again', async () => {
   const w = world({ 'session:get': [{ session: session(first) }] })
-  const interview = new Interview('en', w.deps)
+  const interview = new Interview(w.deps)
   await interview.load()
   await settle()
   assert.deepEqual(w.said, [])
@@ -67,7 +66,7 @@ test('a conversation under way comes back paused, without reading the question a
 
 test('taking up the voice again keeps what was already typed', async () => {
   const w = world({ 'session:get': [{ session: session(first) }] })
-  const interview = new Interview('en', w.deps)
+  const interview = new Interview(w.deps)
   await interview.load()
   interview.type('It retries')
   interview.resume()
@@ -78,7 +77,7 @@ test('taking up the voice again keeps what was already typed', async () => {
 
 test('repeat reads the question again without its welcome', async () => {
   const w = world({ 'session:start': [{ session: session(first) }] })
-  const interview = new Interview('en', w.deps)
+  const interview = new Interview(w.deps)
   await interview.start()
   await settle()
   interview.repeat()
@@ -93,7 +92,7 @@ test('a sent answer moves on to the next question, read aloud', async () => {
     'session:think': [{ ready: true }],
     'session:commit': [{ session: session(second) }],
   })
-  const interview = new Interview('en', w.deps)
+  const interview = new Interview(w.deps)
   await interview.start()
   await settle()
   interview.type('Because')
@@ -112,7 +111,7 @@ test('an answer that went on while it was being sent keeps being heard', async (
     'session:think': [{ ready: true }],
     'session:commit': [{ stale: true }],
   })
-  const interview = new Interview('en', w.deps)
+  const interview = new Interview(w.deps)
   await interview.start()
   await settle()
   interview.type('Because')
@@ -129,7 +128,7 @@ test('a failed answer pauses the conversation and can be sent again', async () =
     'session:think': [{ problem: 'unexpected' }, { ready: true }],
     'session:commit': [{ session: session(second) }],
   })
-  const interview = new Interview('en', w.deps)
+  const interview = new Interview(w.deps)
   await interview.start()
   await settle()
   interview.type('Because')
@@ -150,7 +149,7 @@ test('the summary is asked for once per conversation, and again only on try agai
     'session:get': [writing, writing],
     'session:summarize': [{ problem: 'unexpected' }, { session: session(second, 'done') }],
   })
-  const interview = new Interview('en', w.deps)
+  const interview = new Interview(w.deps)
   const summaries = () => w.asked.filter((name) => name === 'session:summarize').length
   await interview.load()
   await settle()
@@ -176,7 +175,7 @@ test('a blocked microphone stops the listening, keeps its notice, and Resume tri
   const listen = w.deps.listen
   w.deps.listen = (...args) => (listens++, listen(...args))
   w.deps.askForMicrophone = async () => 'not-allowed'
-  const interview = new Interview('en', w.deps)
+  const interview = new Interview(w.deps)
   await interview.start()
   await settle()
   assert.equal(listens, 0)
@@ -203,12 +202,12 @@ test('a microphone refused while listening also stops the listening for the next
   })
   let lose: (code: string) => void = () => {}
   let listens = 0
-  w.deps.listen = (_lang, _onText, onError) => {
+  w.deps.listen = (_onText, onError) => {
     listens++
     lose = onError
     return { stop: () => {} }
   }
-  const interview = new Interview('en', w.deps)
+  const interview = new Interview(w.deps)
   await interview.start()
   await settle()
   lose('not-allowed')

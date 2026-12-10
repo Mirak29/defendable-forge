@@ -12,10 +12,9 @@ import { toolArguments, checkPlan, checkMove, checkSummary, checkHeard } from '.
 import { vocabularyOf } from './vocabulary'
 import { newSession, applyMove } from './session'
 import { sessionKey, contextKey } from './store'
-import { Problem, type Lang, type PrContext, type Reply, type Session, type SessionView, type Where } from './types'
+import { Problem, type PrContext, type Reply, type Session, type SessionView, type Where } from './types'
 
 const MAX_ANSWER_CHARS = 4000
-const LANGS: readonly Lang[] = ['en', 'fr']
 
 type Payload = Record<string, unknown> | undefined
 type Request = { payload?: unknown; context: unknown }
@@ -75,7 +74,6 @@ function view(session: Session | undefined | null): SessionView | null {
   return {
     id: session.id,
     status: session.status,
-    lang: session.lang,
     turns: session.turns.map(({ role, lead, text }) => (lead ? { role, lead, text } : { role, text })),
     asked: Math.min(session.current + 1, session.plan.length),
     total: session.plan.length,
@@ -114,20 +112,17 @@ resolver.define(
 
 resolver.define(
   'session:start',
-  safely(async ({ payload: rawPayload, context }) => {
-    const payload = payloadOf(rawPayload)
+  safely(async ({ context }) => {
     const where = whereFrom(context)
-    const lang = LANGS.find((l) => l === payload?.lang) ?? 'en'
     const pr = await gatherContext(bitbucketGet, where)
     if (!pr.diff.trim()) return { problem: 'no_changes' }
-    const raw = await askTool(MODELS.plan, planMessages(pr, lang), TOOLS.plan, 4000)
+    const raw = await askTool(MODELS.plan, planMessages(pr), TOOLS.plan, 4000)
     const plan = checkPlan(raw, changedFiles(pr.diff))
     const created = newSession({
       id: `${Date.now()}`,
       accountId: where.accountId,
       repoUuid: where.repoUuid,
       prId: where.prId,
-      lang,
       plan,
       vocabulary: vocabularyOf(pr.diff, pr.title),
       headCommit: pr.headCommit,

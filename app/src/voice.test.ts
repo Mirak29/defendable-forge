@@ -5,19 +5,18 @@ import './fake-speech'
 import { pickVoice, splitSentences } from '../static/voice'
 
 const voice = (name: string, lang: string, localService = true) => ({ name, lang, localService })
-const windowsVoices = [voice('Microsoft Paul - French (France)', 'fr-FR'), voice('Microsoft Mark - English (United States)', 'en-US')]
+const windowsVoices = [voice('Microsoft Hazel - English (United Kingdom)', 'en-GB'), voice('Microsoft Mark - English (United States)', 'en-US')]
 
-test('prefers a neural voice, then a Google voice, then any voice of the language', () => {
-  const edge = [...windowsVoices, voice('Microsoft Denise Online (Natural) - French (France)', 'fr-FR', false)]
-  assert.match(pickVoice('fr', edge)?.name ?? '', /Denise/)
-  const chrome = [...windowsVoices, voice('Google français', 'fr-FR', false), voice('Google US English', 'en-US', false)]
-  assert.equal(pickVoice('fr', chrome)?.name, 'Google français')
-  assert.equal(pickVoice('en', chrome)?.name, 'Google US English')
-  assert.match(pickVoice('fr', windowsVoices)?.name ?? '', /Paul/)
+test('prefers a neural voice, then a Google voice, then any English voice, American first', () => {
+  const edge = [...windowsVoices, voice('Microsoft Aria Online (Natural) - English (United States)', 'en-US', false)]
+  assert.match(pickVoice(edge)?.name ?? '', /Aria/)
+  const chrome = [...windowsVoices, voice('Google UK English Female', 'en-GB', false), voice('Google US English', 'en-US', false)]
+  assert.equal(pickVoice(chrome)?.name, 'Google US English')
+  assert.match(pickVoice(windowsVoices)?.name ?? '', /Mark/)
 })
 
-test('no voice for the language gives none', () => {
-  assert.equal(pickVoice('fr', [voice('Microsoft Mark', 'en-US')]), null)
+test('no English voice gives none', () => {
+  assert.equal(pickVoice([voice('Microsoft Katja', 'de-DE')]), null)
 })
 
 test('splits a spoken turn into sentences, keeping their punctuation', () => {

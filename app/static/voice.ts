@@ -1,8 +1,7 @@
 // The browser's voice: speaking, and listening with the browser's speech
-// recognition (online in Chrome and Edge).
-import type { Lang } from '../src/types'
+// recognition (online in Chrome and Edge), in English.
 
-const SPEECH_LANG: Record<Lang, string> = { en: 'en-US', fr: 'fr-FR' }
+const SPEECH_LANG = 'en-US'
 
 // The Web Speech recognition API is not in TypeScript's DOM types yet.
 type RecognitionResult = { isFinal: boolean; 0: { transcript: string } }
@@ -50,11 +49,11 @@ loadVoices()
 speechSynthesis.addEventListener?.('voiceschanged', loadVoices)
 
 /**
- * The most natural voice of the language: Edge's neural voices, then
- * Chrome's Google voices, then any voice of the language.
+ * The most natural English voice: Edge's neural voices, then Chrome's
+ * Google voices, then any English voice, American English first.
  */
-export function pickVoice<V extends VoiceLike>(lang: Lang, available: V[] = voices as V[]): V | null {
-  const code = SPEECH_LANG[lang]
+export function pickVoice<V extends VoiceLike>(available: V[] = voices as V[]): V | null {
+  const code = SPEECH_LANG
   const norm = (v: V) => v.lang.replace('_', '-')
   const ofLang = available.filter((v) => norm(v).startsWith(code.slice(0, 2)))
   const exact = (v: V) => norm(v) === code
@@ -81,12 +80,12 @@ export function splitSentences(text: string): string[] {
  * Reads the text aloud, one sentence after the other. Resolves when every
  * sentence is over, or as soon as speech is stopped.
  */
-export function speak(text: string, lang: Lang): Promise<void> {
+export function speak(text: string): Promise<void> {
   speechSynthesis.cancel()
-  const voice = pickVoice(lang) as SpeechSynthesisVoice | null
+  const voice = pickVoice() as SpeechSynthesisVoice | null
   queue = splitSentences(text).map((sentence) => {
     const utterance = new SpeechSynthesisUtterance(sentence)
-    utterance.lang = SPEECH_LANG[lang]
+    utterance.lang = SPEECH_LANG
     if (voice) utterance.voice = voice
     return utterance
   })
@@ -120,13 +119,25 @@ export const stopSpeaking = () => {
 
 export type Listener = { stop(): void }
 
+/** The words the browser settled on in this event, and those it is still hearing. */
+function readResults(event: RecognitionEvent): { settled: string; interim: string } {
+  let settled = ''
+  let interim = ''
+  for (let i = event.resultIndex; i < event.results.length; i++) {
+    const result = event.results[i]
+    if (!result) continue
+    if (result.isFinal) settled = `${settled} ${result[0].transcript}`.trim()
+    else interim += result[0].transcript
+  }
+  return { settled, interim }
+}
+
 /**
  * Listens until stop() is called. The browser recognizes one phrase at a
  * time (its most accurate mode); each time it ends, listening starts again
  * and the phrases add up. onText receives the whole text so far.
  */
 export function listen(
-  lang: Lang,
   onText: (text: string) => void,
   onError: (error: string) => void,
   vocabulary: string[] = [],
@@ -140,18 +151,13 @@ export function listen(
   const startPhrase = () => {
     const current = new Impl()
     rec = current
-    current.lang = SPEECH_LANG[lang]
+    current.lang = SPEECH_LANG
     current.continuous = false
     current.interimResults = true
     biasTowards(current, vocabulary)
     current.onresult = (event) => {
-      let interim = ''
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const result = event.results[i]
-        if (!result) continue
-        if (result.isFinal) finished = `${finished} ${result[0].transcript}`.trim()
-        else interim += result[0].transcript
-      }
+      const { settled, interim } = readResults(event)
+      finished = `${finished} ${settled}`.trim()
       onText(`${finished} ${interim}`.trim())
     }
     current.onerror = (event) => {

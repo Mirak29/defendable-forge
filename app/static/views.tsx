@@ -2,7 +2,7 @@
 // Atlassian Design System (see docs/DESIGN.md). The panel sits under its
 // "Defendable" heading in the pull request overview: content starts flush
 // left, like the "Description" text above it, with no frame of its own.
-import { useId, type KeyboardEvent, type ReactNode } from 'react'
+import { type KeyboardEvent, type ReactNode } from 'react'
 import Button from '@atlaskit/button/new'
 import { ButtonGroup } from '@atlaskit/button'
 import SectionMessage, { SectionMessageAction } from '@atlaskit/section-message'
@@ -11,20 +11,18 @@ import Spinner from '@atlaskit/spinner'
 import TextArea from '@atlaskit/textarea'
 import Heading from '@atlaskit/heading'
 import Link from '@atlaskit/link'
-import { Radio } from '@atlaskit/radio'
 import { HelperMessage, Label } from '@atlaskit/form'
 import { Box, Inline, Stack, Text, xcss } from '@atlaskit/primitives'
 import { token } from '@atlaskit/tokens'
 import MicrophoneIcon from '@atlaskit/icon/core/microphone'
 import AiSparkleIcon from '@atlaskit/icon/core/ai-sparkle'
-import { COPY, LANG_NAMES, type Message } from './copy'
+import type { Copy, Message } from './copy'
 import { byPriority, diffLink } from './summary'
 import type { VoiceState } from './interview'
-import type { Lang, ProblemCode, Status, Summary, SummaryItem } from '../src/types'
+import type { ProblemCode, Status, Summary, SummaryItem } from '../src/types'
 
-export type Copy = (typeof COPY)[Lang]
+export type { Copy }
 
-const LANGS = Object.keys(LANG_NAMES) as Lang[]
 const ANSWER_ID = 'defendable-answer'
 const HELP_ID = 'defendable-answer-help'
 
@@ -74,10 +72,9 @@ export const Waiting = ({ text, hint }: { text: string; hint?: string }) => (
   </Inline>
 )
 
-type IntroProps = { t: Copy; lang: Lang; canListen: boolean; preparing: boolean; onLang: (lang: Lang) => void; onStart: () => void }
+type IntroProps = { t: Copy; canListen: boolean; preparing: boolean; onStart: () => void }
 
-export function Intro({ t, lang, canListen, preparing, onLang, onStart }: IntroProps) {
-  const group = useId()
+export function Intro({ t, canListen, preparing, onStart }: IntroProps) {
   return (
     <Stack space="space.200">
       <Text as="p">{t.intro}</Text>
@@ -89,28 +86,11 @@ export function Intro({ t, lang, canListen, preparing, onLang, onStart }: IntroP
       {preparing ? (
         <Waiting text={t.preparing} hint={t.waitHint} />
       ) : (
-        // The action first; the language of the conversation is an option beside it.
-        <Inline space="space.300" alignBlock="center" shouldWrap rowSpace="space.100">
+        <Box>
           <Button appearance="primary" iconBefore={canListen ? MicrophoneIcon : undefined} onClick={onStart}>
             {t.start}
           </Button>
-          {/* No visible legend here, so the group is named for screen readers.
-              Box passes aria-label to the page; Inline would drop it. */}
-          <Box role="radiogroup" aria-label={t.language}>
-            <Inline space="space.200">
-              {LANGS.map((option) => (
-                <Radio
-                  key={option}
-                  name={group}
-                  value={option}
-                  label={LANG_NAMES[option]}
-                  isChecked={lang === option}
-                  onChange={() => onLang(option)}
-                />
-              ))}
-            </Inline>
-          </Box>
-        </Inline>
+        </Box>
       )}
       <Text as="p" size="small" color="color.text.subtlest">
         {canListen ? `${t.privacy} ${t.voiceNote}` : t.privacy}

@@ -12,7 +12,7 @@ const none: Turn = { role: 'ai', text: '', questionId: null, at: 0 }
 const first = (s: Session) => s.turns[0] ?? none
 const last = (s: Session) => s.turns.at(-1) ?? none
 
-const start = () => newSession({ id: 's1', accountId: 'acc', repoUuid: 'repo', prId: 1, lang: 'en', plan, now: 0 })
+const start = () => newSession({ id: 's1', accountId: 'acc', repoUuid: 'repo', prId: 1, plan, now: 0 })
 
 test('a new session opens with a short welcome, then the first planned question', () => {
   const s = start()
@@ -64,11 +64,11 @@ test('an answer to a finished session changes nothing', () => {
   assert.deepEqual(applyMove(s, 'c', { decision: 'next', reaction: '' }, 3), s)
 })
 
-test('the opening and closing lines follow the chosen language, without exclaiming', () => {
-  const fr = newSession({ id: 's', accountId: 'a', repoUuid: 'r', prId: 1, lang: 'fr', plan, now: 0 })
-  assert.match(first(fr).lead ?? '', /pull request/)
-  const done = applyMove(applyMove(fr, 'a', { decision: 'next', reaction: '' }, 1), 'b', { decision: 'next', reaction: 'Bien.' }, 2)
-  assert.match(last(done).text, /merci/i)
-  assert.equal(last(done).lead, 'Bien.')
-  for (const s of [start(), fr, done]) assert.doesNotMatch(`${spoken(first(s))} ${spoken(last(s))}`, /!/)
+test('the opening and closing lines thank without exclaiming', () => {
+  const opened = start()
+  assert.match(first(opened).lead ?? '', /pull request/)
+  const done = applyMove(applyMove(opened, 'a', { decision: 'next', reaction: '' }, 1), 'b', { decision: 'next', reaction: 'Good.' }, 2)
+  assert.match(last(done).text, /thanks/i)
+  assert.equal(last(done).lead, 'Good.')
+  for (const s of [opened, done]) assert.doesNotMatch(`${spoken(first(s))} ${spoken(last(s))}`, /!/)
 })

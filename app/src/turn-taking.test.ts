@@ -15,8 +15,8 @@ test('a word or two is not an answer yet', () => {
   assert.equal(at('   it    retries   ', 60_000), null)
 })
 
-test('ending on a hesitation needs a longer pause, in English and French', () => {
-  for (const text of ['it retries because', 'it retries um', 'ça renvoie la requête euh', 'parce que le webhook donc']) {
+test('ending on a hesitation needs a longer pause', () => {
+  for (const text of ['it retries because', 'it retries um', 'the webhook answers when', 'we keep the ids so']) {
     assert.equal(at(text, PAUSE_MS), null, text)
     assert.equal(at(text, HESITATION_PAUSE_MS), 'check', text)
   }
