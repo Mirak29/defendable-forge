@@ -59,6 +59,9 @@ Studied, then applied on 2026-12-09. Sources: atlassian.design (foundations, con
 | Point status | `Lozenge` | Revisit `moved` · Not discussed `default` · Clear `success` |
 | Location | `Link` | opens the exact diff line (`<pr>/diff#L<file>T<line>`) through `router.navigate` |
 | Quote | `Text` with a left border | `color.text.subtle`, typographic quotation marks |
+| Share | `Text` + `Button` | under the summary: "Share with reviewers" (`default`), then "Stop sharing" (`subtle`); the text says what reviewers see and that answers and notes stay private |
+
+**Merge check.** Sharing feeds a `bitbucket:mergeCheck` named Defendable, to add as not required, so it never blocks. Shared and on the current commit, it passes with "The author explained these changes (commit …)" and up to three points marked Revisit, by topic, file and line. Otherwise it fails with "Not explained yet" or "explained an earlier commit". An app cannot refresh a check: it runs on push, approval changes and merge, and a failed check can be re-run by hand, which is why the unshared state is a failure.
 
 ## 5. Behaviours reviewed
 - The microphone is requested on the click on Explain my changes, not in the middle of the first question.
