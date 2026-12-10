@@ -40,6 +40,7 @@ export type Copy = {
   summaryTitle: string
   summaryNote: string
   points: string
+  share: { offer: string; shared: string; button: string; stop: string }
   quote: (words: string) => string
   statuses: Record<Status, string>
   problems: Record<ProblemCode, Message>
@@ -82,6 +83,12 @@ export const COPY: Copy = {
   summaryTitle: 'Your summary',
   summaryNote: 'Only you can see this. AI wrote it from your answers, so check it.',
   points: 'Points of your summary',
+  share: {
+    offer: 'Show reviewers, in the Defendable merge check, that you explained this commit and which points to revisit. Your answers and notes stay private.',
+    shared: 'Reviewers can see your badge in the Defendable merge check. If it still says Not explained yet, re-run the check.',
+    button: 'Share with reviewers',
+    stop: 'Stop sharing',
+  },
   quote: (words) => `“${words}”`,
   statuses: { recheck: 'Revisit', not_discussed: 'Not discussed', clear: 'Clear' },
   problems: {

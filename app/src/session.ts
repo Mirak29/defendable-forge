@@ -82,3 +82,7 @@ export function applyMove(session: Session, answer: string, move: Move, now: num
     updatedAt: now,
   }
 }
+
+/** Shows or hides the author's badge in the merge check; only a finished session has one. */
+export const share = (session: Session, shared: boolean, now: number): Session =>
+  session.status === 'done' ? { ...session, shared, updatedAt: now } : session

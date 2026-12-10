@@ -137,7 +137,8 @@ const states: [string, ReactNode][] = [
   ['Silence, start over asked', <Conversation {...conversation} voice="listening" help={t.help.silent} confirming />],
   ['Typing in a browser without voice', <Conversation {...conversation} canListen={false} voice="idle" draft="It answers 200 right away" help={t.help.noVoice('Ctrl+Enter')} />],
   ['Writing the summary', <Writing t={t} />],
-  ['Summary', <SummaryView t={t} summary={summary} prUrl="https://bitbucket.org/ws/repo/pull-requests/1" confirming={false} onOpen={noop} onStartOver={noop} onConfirm={noop} onCancel={noop} />],
+  ['Summary', <SummaryView t={t} summary={summary} prUrl="https://bitbucket.org/ws/repo/pull-requests/1" confirming={false} share={{ shared: false, busy: false, onChange: noop }} onOpen={noop} onStartOver={noop} onConfirm={noop} onCancel={noop} />],
+  ['Summary, shared with reviewers', <SummaryView t={t} summary={summary} prUrl="https://bitbucket.org/ws/repo/pull-requests/1" confirming={false} share={{ shared: true, busy: false, onChange: noop }} onOpen={noop} onStartOver={noop} onConfirm={noop} onCancel={noop} />],
   [
     'Error',
     <>

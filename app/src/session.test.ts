@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { newSession, applyMove, spoken, MAX_FOLLOW_UPS } from './session'
+import { newSession, applyMove, spoken, share, MAX_FOLLOW_UPS } from './session'
 import type { PlanQuestion, Session, Turn } from './types'
 
 const plan: [PlanQuestion, ...PlanQuestion[]] = [
@@ -71,4 +71,14 @@ test('the opening and closing lines thank without exclaiming', () => {
   assert.match(last(done).text, /thanks/i)
   assert.equal(last(done).lead, 'Good.')
   for (const s of [opened, done]) assert.doesNotMatch(`${spoken(first(s))} ${spoken(last(s))}`, /!/)
+})
+
+test('only a finished session can be shared, and sharing can be undone', () => {
+  const asking = start()
+  assert.equal(share(asking, true, 5), asking)
+  const done = { ...asking, status: 'done' as const }
+  const shared = share(done, true, 5)
+  assert.equal(shared.shared, true)
+  assert.equal(shared.updatedAt, 5)
+  assert.equal(share(shared, false, 6).shared, false)
 })

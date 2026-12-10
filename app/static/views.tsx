@@ -304,18 +304,37 @@ function SummaryPoint({ t, item, prUrl, onOpen }: PointProps) {
   )
 }
 
+type ShareProps = { shared: boolean; busy: boolean; onChange: (shared: boolean) => void }
+
+/** The author's choice to show reviewers their badge in the merge check. */
+function ShareBadge({ t, shared, busy, onChange }: ShareProps & { t: Copy }) {
+  return (
+    <Stack space="space.100">
+      <Text as="p" role="status">
+        {shared ? t.share.shared : t.share.offer}
+      </Text>
+      <Inline>
+        <Button appearance={shared ? 'subtle' : 'default'} isLoading={busy} onClick={() => onChange(!shared)}>
+          {shared ? t.share.stop : t.share.button}
+        </Button>
+      </Inline>
+    </Stack>
+  )
+}
+
 type SummaryProps = {
   t: Copy
   summary: Summary
   prUrl: string | null
   confirming: boolean
+  share: ShareProps
   onOpen: (url: string) => void
   onStartOver: () => void
   onConfirm: () => void
   onCancel: () => void
 }
 
-export function SummaryView({ t, summary, prUrl, confirming, onOpen, onStartOver, onConfirm, onCancel }: SummaryProps) {
+export function SummaryView({ t, summary, prUrl, confirming, share, onOpen, onStartOver, onConfirm, onCancel }: SummaryProps) {
   return (
     <Stack space="space.200">
       <Stack space="space.050">
@@ -335,6 +354,7 @@ export function SummaryView({ t, summary, prUrl, confirming, onOpen, onStartOver
           <SummaryPoint key={item.questionId} t={t} item={item} prUrl={prUrl} onOpen={onOpen} />
         ))}
       </Stack>
+      <ShareBadge t={t} {...share} />
       {confirming ? (
         <ConfirmStartOver t={t} message={t.confirmSummary} onConfirm={onConfirm} onCancel={onCancel} />
       ) : (

@@ -10,7 +10,9 @@ import { changedFiles } from './diff'
 import { MODELS, TOOLS, planMessages, moveMessages, summaryMessages, type ChatMessage } from './prompts'
 import { toolArguments, checkPlan, checkMove, checkSummary, checkHeard } from './llm-output'
 import { vocabularyOf } from './vocabulary'
-import { newSession, applyMove } from './session'
+import { newSession, applyMove, share } from './session'
+import { runCheck } from './merge-check'
+import { field } from './field'
 import { sessionKey, contextKey } from './store'
 import { Problem, type PrContext, type Reply, type Session, type SessionView, type Where } from './types'
 
@@ -21,9 +23,6 @@ type Request = { payload?: unknown; context: unknown }
 
 
 const resolver = new Resolver()
-
-const field = (value: unknown, key: string): unknown =>
-  value && typeof value === 'object' ? (value as Record<string, unknown>)[key] : undefined
 
 /**
  * Where the request comes from, read once from the trusted resolver context
@@ -80,6 +79,7 @@ function view(session: Session | undefined | null): SessionView | null {
     summary: session.summary,
     vocabulary: session.vocabulary ?? [],
     prUrl: session.prUrl ?? null,
+    shared: session.shared === true,
   }
 }
 
@@ -203,4 +203,20 @@ resolver.define(
   }),
 )
 
+// The author shows or hides their badge in the merge check (see badge.ts).
+resolver.define(
+  'session:share',
+  safely(async ({ payload, context }) => {
+    const where = whereFrom(context)
+    const session = await loadSession(where)
+    if (!session) return { session: null }
+    const updated = share(session, payloadOf(payload)?.shared === true, Date.now())
+    if (updated !== session) await kvs.set(sessionKey(where), updated)
+    return { session: view(updated) }
+  }),
+)
+
 export const handler = resolver.getDefinitions()
+
+/** The merge check: never required, so it informs reviewers and never blocks. */
+export const check = (event: unknown) => runCheck(event, { get: bitbucketGet, load: (key) => kvs.get<Session>(key) })

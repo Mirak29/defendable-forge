@@ -14,6 +14,7 @@ const session = (turns: Turns, status: SessionView['status'] = 'asking'): Sessio
   summary: null,
   vocabulary: [],
   prUrl: null,
+  shared: false,
 })
 
 const first: Turns = [{ role: 'ai', lead: 'Hello.', text: 'Why retry?' }]
@@ -216,5 +217,21 @@ test('a microphone refused while listening also stops the listening for the next
   await settle()
   assert.equal(listens, 1)
   assert.deepEqual([interview.state.voice, interview.state.mic], ['paused', 'not-allowed'])
+  interview.dispose()
+})
+
+test('sharing the badge asks the server and shows what it answered', async () => {
+  const summary = { overall: 'ok', items: [] }
+  const finished = { ...session(first, 'done'), summary }
+  const w = world({ 'session:get': [{ session: finished }], 'session:share': [{ session: { ...finished, shared: true } }] })
+  const interview = new Interview(w.deps)
+  await interview.load()
+  const payloads: unknown[] = []
+  const ask = w.deps.ask
+  w.deps.ask = async (name, payload) => (payloads.push(payload), ask(name, payload))
+  await interview.share(true)
+  assert.deepEqual(payloads, [{ shared: true }])
+  assert.equal(interview.state.session?.shared, true)
+  assert.equal(interview.state.busy, '')
   interview.dispose()
 })

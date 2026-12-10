@@ -8,7 +8,7 @@ import { spoken } from '../src/session'
 import type { Listener, listen, speak } from './voice'
 import type { ProblemCode, Reply, SessionView, Turn } from '../src/types'
 
-export type Busy = '' | 'load' | 'plan' | 'think' | 'commit' | 'summary' | 'reset'
+export type Busy = '' | 'load' | 'plan' | 'think' | 'commit' | 'summary' | 'share' | 'reset'
 export type VoiceState = 'idle' | 'speaking' | 'listening' | 'paused'
 export type Failure = { code: ProblemCode; retry: () => void }
 
@@ -133,6 +133,15 @@ export class Interview {
     const result = await this.deps.ask('session:think', { text, turns: this.turns(), final: true })
     if (result.problem) return this.fail(result.problem, () => void this.send())
     if (result.ready) return this.commit(text)
+    this.set({ busy: '' })
+    if (result.session !== undefined) this.adopt(result.session)
+  }
+
+  /** Shows or hides their badge in the merge check. */
+  async share(shared: boolean) {
+    this.set({ busy: 'share', failure: null })
+    const result = await this.deps.ask('session:share', { shared })
+    if (result.problem) return this.fail(result.problem, () => void this.share(shared))
     this.set({ busy: '' })
     if (result.session !== undefined) this.adopt(result.session)
   }

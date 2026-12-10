@@ -86,6 +86,8 @@ export type Session = {
    * `answer` is the transcript the panel sent; `heard` the corrected answer kept.
    */
   pending?: { turns: number; answer: string; heard: string; move: Move }
+  /** the author chose to show reviewers the badge of the merge check (see badge.ts) */
+  shared?: boolean
   createdAt: number
   updatedAt: number
 }
@@ -100,6 +102,8 @@ export type SessionView = {
   summary: Summary | null
   vocabulary: string[]
   prUrl: string | null
+  /** reviewers see the author's badge in the merge check */
+  shared: boolean
 }
 
 /**

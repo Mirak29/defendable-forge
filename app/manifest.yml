@@ -15,6 +15,16 @@ modules:
       resource: panel
       resolver:
         function: resolver
+  # Add it as not required: it informs reviewers and never blocks a merge.
+  bitbucket:mergeCheck:
+    - key: defendable-check
+      name: Defendable
+      description: Shows whether the author explained the changes, and where to look. Add it as not required.
+      function: check
+      triggers:
+        - on-code-pushed
+        - on-reviewer-status-changed
+        - on-merge
   llm:
     - key: main-llm
       model:
@@ -22,6 +32,8 @@ modules:
   function:
     - key: resolver
       handler: index.handler
+    - key: check
+      handler: index.check
 resources:
   - key: panel
     path: static
