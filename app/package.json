@@ -6,7 +6,7 @@
   "license": "MIT",
   "private": true,
   "scripts": {
-    "build:ui": "esbuild static/main.tsx --bundle --format=esm --jsx=automatic --minify --define:process.env.NODE_ENV='\"production\"' --loader:.css=css --outfile=static/main.bundle.js",
+    "build:ui": "node -e \"require('fs').rmSync('static/chunks',{recursive:true,force:true})\" && esbuild static/main.tsx --bundle --format=esm --splitting --jsx=automatic --minify --define:process.env.NODE_ENV='\"production\"' --loader:.css=css --outdir=static --entry-names=[name].bundle --chunk-names=chunks/[name]-[hash]",
     "check": "tsc -p tsconfig.check.json",
     "test": "tsx --test src/*.test.ts"
   },

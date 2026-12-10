@@ -78,4 +78,4 @@ Forge le traduit selon la langue de Bitbucket (`app/locales/`, l'anglais sert de
 `node dev/serve-gallery.mjs` (dans `app/`) puis http://localhost:5199/dev/gallery.html : tous les états du panneau dans une réplique de la section Bitbucket, avec `?theme=dark`, `?lang=fr` et `?state=<n>` pour isoler un état.
 
 ## 7. Points ouverts
-- Poids du bundle : 1,1 Mo de JavaScript minifié, 70 Ko de CSS, 133 Ko de police. Au-dessus de l'objectif de 1 Mo, sans effet sur le quota.
+- Poids du bundle : 770 Ko de JavaScript minifié au chargement (1,1 Mo avant le découpage), 70 Ko de CSS, 133 Ko de police. Les thèmes de couleur (environ 300 Ko) sont découpés en morceaux chargés à la demande : seul le thème affiché est téléchargé. Le reste vient surtout de React (127 Ko) et du client de feature flags d'Atlaskit (environ 190 Ko), qu'on garde.
