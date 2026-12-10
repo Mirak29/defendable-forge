@@ -165,3 +165,57 @@ test('the summary is asked for once per conversation, and again only on try agai
   assert.equal(summaries(), 2)
   assert.equal(interview.state.session?.status, 'done')
 })
+
+test('a blocked microphone stops the listening, keeps its notice, and Resume tries again', async () => {
+  const w = world({
+    'session:start': [{ session: session(first) }],
+    'session:think': [{ ready: true }],
+    'session:commit': [{ session: session(second) }],
+  })
+  let listens = 0
+  const listen = w.deps.listen
+  w.deps.listen = (...args) => (listens++, listen(...args))
+  w.deps.askForMicrophone = async () => 'not-allowed'
+  const interview = new Interview('en', w.deps)
+  await interview.start()
+  await settle()
+  assert.equal(listens, 0)
+  assert.deepEqual([interview.state.voice, interview.state.mic], ['paused', 'not-allowed'])
+
+  interview.type('Because')
+  await interview.send()
+  await settle()
+  assert.equal(w.said.at(-1), 'Got it. And twice?')
+  assert.equal(listens, 0)
+  assert.deepEqual([interview.state.voice, interview.state.mic], ['paused', 'not-allowed'])
+
+  interview.resume()
+  assert.equal(listens, 1)
+  assert.deepEqual([interview.state.voice, interview.state.mic], ['listening', null])
+  interview.dispose()
+})
+
+test('a microphone refused while listening also stops the listening for the next questions', async () => {
+  const w = world({
+    'session:start': [{ session: session(first) }],
+    'session:think': [{ ready: true }],
+    'session:commit': [{ session: session(second) }],
+  })
+  let lose: (code: string) => void = () => {}
+  let listens = 0
+  w.deps.listen = (_lang, _onText, onError) => {
+    listens++
+    lose = onError
+    return { stop: () => {} }
+  }
+  const interview = new Interview('en', w.deps)
+  await interview.start()
+  await settle()
+  lose('not-allowed')
+  interview.type('Because')
+  await interview.send()
+  await settle()
+  assert.equal(listens, 1)
+  assert.deepEqual([interview.state.voice, interview.state.mic], ['paused', 'not-allowed'])
+  interview.dispose()
+})

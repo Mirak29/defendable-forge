@@ -95,7 +95,7 @@ function Talking({ interview, state, session, t, problem, startOver }: ScreenPro
       lead={last?.lead}
       question={last?.text ?? ''}
       draft={state.draft}
-      help={helpText(t, { thinking, voice: state.voice, silent: state.silent, typed: Boolean(state.draft.trim()) })}
+      help={helpText(t, { thinking, voice: state.voice, silent: state.silent, typed: Boolean(state.draft.trim()), blocked: state.blocked })}
       canListen={canListen}
       notice={
         <>
@@ -114,9 +114,9 @@ function Talking({ interview, state, session, t, problem, startOver }: ScreenPro
 }
 
 /** The line under the answer: what the panel is doing and what the person can do now. */
-function helpText(t: Copy, state: { thinking: boolean; voice: VoiceState; silent: boolean; typed: boolean }) {
+function helpText(t: Copy, state: { thinking: boolean; voice: VoiceState; silent: boolean; typed: boolean; blocked: boolean }) {
   if (state.thinking) return t.help.thinking
-  if (!canListen) return t.help.noVoice(SHORTCUT)
+  if (!canListen || (state.blocked && state.voice !== 'listening')) return t.help.noVoice(SHORTCUT)
   if (state.voice === 'speaking') return t.help.speaking
   if (state.voice === 'listening') return state.silent ? t.help.silent : t.help.listening
   return state.typed ? t.help.typed(SHORTCUT) : t.help.paused

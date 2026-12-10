@@ -178,9 +178,24 @@ export const COPY: Record<Lang, Copy> = {
 /** The panel's language from Bitbucket's locale ("fr-FR"), English otherwise. */
 export const langOfLocale = (locale?: string | null): Lang => (locale?.toLowerCase().startsWith('fr') ? 'fr' : 'en')
 
+/** "fr", "fr-FR", "fr_CA" → fr; "en-US" → en; any other language → null. */
+const spoken = (tag: string): Lang | null => (/^fr(?:$|[-_])/i.test(tag) ? 'fr' : /^en(?:$|[-_])/i.test(tag) ? 'en' : null)
+
+/**
+ * The language the panel opens in: the language Bitbucket is shown in. On
+ * bitbucket.org that follows the browser (Forge may still pass en-US), so the
+ * browser's first French or English language wins, then the account locale.
+ */
+export function langOf(browser: readonly string[], locale?: string | null): Lang {
+  return browser.map(spoken).find((lang) => lang !== null) ?? langOfLocale(locale)
+}
+
 /** What to tell the person when speech recognition fails with this error code. */
+/** The speech error codes of a microphone the person or the browser refused. */
+export const isRefused = (code: string) => code === 'not-allowed' || code === 'service-not-allowed'
+
 export function micProblemOf(code: string, mic: Copy['mic']): Message {
-  if (code === 'not-allowed' || code === 'service-not-allowed') return mic.blocked
+  if (isRefused(code)) return mic.blocked
   if (code === 'audio-capture') return mic.missing
   if (code === 'network') return mic.network
   if (code === 'language-not-supported') return mic.language

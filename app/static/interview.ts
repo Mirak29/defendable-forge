@@ -2,6 +2,7 @@
 // each question is read aloud, then the panel listens; at each pause the model
 // judges whether the answer is over. This class holds that loop and its
 // state; app.tsx hands it Forge and the browser's voice, views.tsx draws it.
+import { isRefused } from './copy'
 import { joinAnswer, pauseToCheck } from './turn-taking'
 import { spoken } from '../src/session'
 import type { Listener, listen, speak } from './voice'
@@ -22,6 +23,8 @@ export type InterviewState = {
   failure: Failure | null
   /** why speech recognition stopped, in its own words ("not-allowed") */
   mic: string | null
+  /** the microphone was refused: no listening until they select Resume */
+  blocked: boolean
   /** listening for a while without hearing a word */
   silent: boolean
 }
@@ -57,7 +60,7 @@ export class Interview {
     lang: Lang,
     private readonly deps: Deps,
   ) {
-    this.state = { lang, session: null, busy: 'load', voice: 'idle', draft: '', failure: null, mic: null, silent: false }
+    this.state = { lang, session: null, busy: 'load', voice: 'idle', draft: '', failure: null, mic: null, blocked: false, silent: false }
   }
 
   /** For React's useSyncExternalStore. */
@@ -102,13 +105,13 @@ export class Interview {
     if (result.problem) return this.fail(result.problem, () => void this.start())
     this.spokenTurns = 0
     this.summaryAsked = null
-    this.set({ busy: '', mic })
+    this.set({ busy: '', mic, blocked: mic !== null && isRefused(mic) })
     this.adopt(result.session ?? null)
   }
 
   /** Listening again after a pause; what was said or typed so far is kept. */
   resume() {
-    this.set({ failure: null })
+    this.set({ failure: null, blocked: false })
     this.startListening()
   }
 
@@ -134,7 +137,8 @@ export class Interview {
     const text = this.state.draft.trim()
     if (!text || this.state.busy) return
     this.quiet()
-    this.set({ voice: this.resting(), busy: 'think', failure: null, mic: null })
+    // A refused microphone keeps its notice: the next question is typed too.
+    this.set({ voice: this.resting(), busy: 'think', failure: null, mic: this.state.blocked ? this.state.mic : null })
     const result = await this.deps.ask('session:think', { text, turns: this.turns(), final: true })
     if (result.problem) return this.fail(result.problem, () => void this.send())
     if (result.ready) return this.commit(text)
@@ -188,8 +192,8 @@ export class Interview {
     this.set({ voice: 'speaking' })
     await this.deps.speak(spoken(turn), this.state.session?.lang ?? this.state.lang)
     if (run !== this.speechRun) return // paused, repeated or answered meanwhile
-    if (this.deps.canListen && this.state.session?.status === 'asking') this.startListening()
-    else this.set({ voice: 'idle' })
+    if (this.deps.canListen && !this.state.blocked && this.state.session?.status === 'asking') this.startListening()
+    else this.set({ voice: this.resting() })
   }
 
   private startListening() {
@@ -218,7 +222,7 @@ export class Interview {
 
   private lose(code: string) {
     this.stopListening()
-    this.set({ voice: 'paused', mic: code })
+    this.set({ voice: 'paused', mic: code, blocked: isRefused(code) })
   }
 
   // A few times a second: is this pause worth asking the model about?

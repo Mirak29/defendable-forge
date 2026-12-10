@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { diffLink, byPriority } from '../static/summary'
-import { COPY, langOfLocale, micProblemOf, shortcutKey } from '../static/copy'
+import { COPY, langOf, langOfLocale, micProblemOf, shortcutKey } from '../static/copy'
 import type { SummaryItem } from './types'
 
 const pr = 'https://bitbucket.org/ws/repo/pull-requests/1'
@@ -50,4 +50,13 @@ test('French copy puts a non-breaking space before double punctuation', () => {
 test('the developer’s own words get the quotation marks of the conversation’s language', () => {
   assert.equal(COPY.en.quote('we keep the ids'), '“we keep the ids”')
   assert.equal(COPY.fr.quote('on garde les ids'), '« on garde les ids »')
+})
+
+test('the panel follows the language Bitbucket is shown in: the browser first, then the account', () => {
+  // Seen on bitbucket.org: a French browser shows Bitbucket in French while Forge passes en-US.
+  assert.equal(langOf(['fr', 'fr-FR', 'en-US'], 'en-US'), 'fr')
+  assert.equal(langOf(['en-GB', 'fr'], 'fr-FR'), 'en')
+  assert.equal(langOf(['de-DE', 'fr-FR'], 'en-US'), 'fr')
+  assert.equal(langOf(['de-DE'], 'fr-FR'), 'fr')
+  assert.equal(langOf([], undefined), 'en')
 })
