@@ -12,6 +12,8 @@ import ChevronDownIcon from '@atlaskit/icon/core/chevron-down'
 import { COPY, micProblemOf } from '../static/copy'
 import { Conversation, Intro, Notice, Panel, SummaryView, Writing } from '../static/views'
 import type { Lang, Summary } from '../src/types'
+import enTexts from '../locales/en-US.json'
+import frTexts from '../locales/fr-FR.json'
 
 const params = new URLSearchParams(location.search)
 const lang: Lang = params.get('lang') === 'fr' ? 'fr' : 'en'
@@ -123,6 +125,10 @@ const conversation = {
   onCancel: noop,
 }
 
+// The panel header comes from the manifest's translation files, so the
+// gallery always shows the title Bitbucket will show.
+const PANEL_TITLE: Record<Lang, string> = { en: enTexts.panel.title, fr: frTexts.panel.title }
+
 const states: [string, ReactNode][] = [
   ['Intro', <Intro t={t} lang={lang} canListen preparing={false} onLang={noop} onStart={noop} />],
   ['Intro, reading the pull request', <Intro t={t} lang={lang} canListen preparing onLang={noop} onStart={noop} />],
@@ -172,7 +178,7 @@ function Gallery() {
         </Section>
         {states.map(([caption, view], index) =>
           only === null || String(index) === only ? (
-            <Section key={index} title="Defendable" caption={`${index}. ${caption}`}>
+            <Section key={index} title={PANEL_TITLE[lang]} caption={`${index}. ${caption}`}>
               <Panel>{view}</Panel>
             </Section>
           ) : null,

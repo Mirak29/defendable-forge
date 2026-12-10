@@ -53,13 +53,12 @@ export const LANG_NAMES: Record<Lang, string> = { en: 'English', fr: 'Français'
 export const COPY: Record<Lang, Copy> = {
   en: {
     loading: 'Loading',
-    intro:
-      'Explain this pull request out loud before you merge it. Answer a few questions by voice, then get a private summary of what to re-check.',
+    intro: 'Answer a few questions about your changes, out loud, in about two minutes. Then get a private summary of what to re-check.',
     privacy: 'Only you can see your answers and the summary.',
     voiceNote: 'Your browser’s speech service transcribes your voice.',
     noVoice: 'Voice answers need Chrome or Edge. In this browser, you type your answers.',
     language: 'Language',
-    start: 'Start',
+    start: 'Explain my changes',
     preparing: 'Reading your pull request…',
     waitHint: 'This can take up to 30 seconds.',
     progress: (asked, total) => `Question ${asked} of ${total}`,
@@ -114,12 +113,12 @@ export const COPY: Record<Lang, Copy> = {
   fr: {
     loading: 'Chargement',
     intro:
-      'Explique cette pull request à voix haute avant de la merger. Réponds à quelques questions à l’oral, puis reçois un résumé privé de ce qu’il faut revoir.',
+      'Réponds à voix haute à quelques questions sur tes changements, en deux minutes environ. Puis reçois un résumé privé de ce qu’il faut revoir.',
     privacy: 'Personne d’autre que toi ne voit tes réponses ni le résumé.',
     voiceNote: 'Ta voix est transcrite par le service vocal de ton navigateur.',
     noVoice: 'Les réponses vocales nécessitent Chrome ou Edge. Dans ce navigateur, tu tapes tes réponses.',
     language: 'Langue',
-    start: 'Commencer',
+    start: 'Expliquer mes changements',
     preparing: 'Lecture de ta pull request…',
     waitHint: 'Cela peut prendre jusqu’à 30 secondes.',
     progress: (asked, total) => `Question ${asked} sur ${total}`,

@@ -12,7 +12,7 @@ import TextArea from '@atlaskit/textarea'
 import Heading from '@atlaskit/heading'
 import Link from '@atlaskit/link'
 import { Radio } from '@atlaskit/radio'
-import { Fieldset, HelperMessage, Label } from '@atlaskit/form'
+import { HelperMessage, Label } from '@atlaskit/form'
 import { Box, Inline, Stack, Text, xcss } from '@atlaskit/primitives'
 import { token } from '@atlaskit/tokens'
 import MicrophoneIcon from '@atlaskit/icon/core/microphone'
@@ -89,8 +89,14 @@ export function Intro({ t, lang, canListen, preparing, onLang, onStart }: IntroP
       {preparing ? (
         <Waiting text={t.preparing} hint={t.waitHint} />
       ) : (
-        <>
-          <Fieldset legend={t.language}>
+        // The action first; the language of the conversation is an option beside it.
+        <Inline space="space.300" alignBlock="center" shouldWrap rowSpace="space.100">
+          <Button appearance="primary" iconBefore={canListen ? MicrophoneIcon : undefined} onClick={onStart}>
+            {t.start}
+          </Button>
+          {/* No visible legend here, so the group is named for screen readers.
+              Box passes aria-label to the page; Inline would drop it. */}
+          <Box role="radiogroup" aria-label={t.language}>
             <Inline space="space.200">
               {LANGS.map((option) => (
                 <Radio
@@ -103,13 +109,8 @@ export function Intro({ t, lang, canListen, preparing, onLang, onStart }: IntroP
                 />
               ))}
             </Inline>
-          </Fieldset>
-          <Inline>
-            <Button appearance="primary" iconBefore={canListen ? MicrophoneIcon : undefined} onClick={onStart}>
-              {t.start}
-            </Button>
-          </Inline>
-        </>
+          </Box>
+        </Inline>
       )}
       <Text as="p" size="small" color="color.text.subtlest">
         {canListen ? `${t.privacy} ${t.voiceNote}` : t.privacy}

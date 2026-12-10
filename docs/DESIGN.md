@@ -19,26 +19,35 @@
 - **Espacement** (base 8 px) : `space.050` 4 · `space.100` 8 · `space.150` 12 · `space.200` 16. Rien en px brut.
 - **Typographie** : `font.body` 14/20 (défaut), `font.body.small` 12/16 (avec parcimonie), `font.body.large` 16/24 (la question), `font.heading.xsmall` 14/20.
 - **Rayons** : `radius.large` 8 pour les cartes du résumé ; les composants gardent les leurs.
-- **Alignement** : mesuré dans Bitbucket, le contenu du panneau commence 8 px sous le titre « Defendable », aligné à gauche sur le texte de la description. Le panneau n'a donc ni marge gauche ni cadre ; seulement 4 px en bas pour ne pas couper l'anneau de focus.
-- **Accessibilité** : contraste 4,5:1 ; sémantique HTML (`fieldset`, `label`, `ul`) ; tout au clavier (Ctrl/⌘+Entrée envoie) ; ce qui change est annoncé (`aria-live="polite"`, `role="status"`).
+- **Alignement** : mesuré dans Bitbucket, le contenu du panneau commence 8 px sous son titre, aligné à gauche sur le texte de la description. Le panneau n'a donc ni marge gauche ni cadre ; seulement 4 px en bas pour ne pas couper l'anneau de focus.
+- **Accessibilité** : contraste 4,5:1 ; sémantique HTML (`label`, `ul`, groupe de radios nommé) ; tout au clavier (Ctrl/⌘+Entrée envoie) ; ce qui change est annoncé (`aria-live="polite"`, `role="status"`).
 
 ## 3. Règles de rédaction (Atlassian content design)
 - Sentence case partout. Pas de point d'exclamation, ni à l'écran ni dans ce que la voix lit. Pas de « please », « sorry », « OK », « Success ».
-- Boutons : verbe à l'impératif, 1 à 2 mots, sans article : Start, Send, Pause, Resume, Repeat, Start over, Try again.
+- Boutons : verbe à l'impératif, 1 à 3 mots, sans article : Explain my changes, Send, Pause, Resume, Repeat, Start over, Try again. Le bouton qui lance la conversation dit ce qu'on va faire, pas seulement « Start ».
 - Messages d'erreur : titre de 3 à 4 mots ; corps en 1 à 2 phrases, ce qui s'est passé puis quoi faire.
 - Ton pratique : la personne est en pleine revue de code, pas de clin d'œil.
 - Chiffres : « Question 2 of 4 », jamais « 2/4 ».
 - Tout le panneau parle la langue de la conversation, sinon celle de Bitbucket (`locale`). En français : tutoiement, espace insécable avant `? : ! ;`, guillemets « » autour des mots de la personne.
 
 ## 4. Composant par élément
-Le panneau n'ajoute **ni titre ni cadre** : Bitbucket affiche déjà « Defendable » en tête du panneau dépliable.
+**Emplacement.** Le panneau reste un `bitbucket:repoPullRequestOverviewPanel`, juste sous la description. C'est le seul emplacement Forge visible sans clic qui a la place d'une conversation. Forge ne peut rien poser à côté de Approve et Merge :
+- l'action de PR (`repoPullRequestAction`) n'est qu'une ligne du menu ••• et ouvre une modale qui cache le code ;
+- la carte de PR devrait tomber en bas de la colonne, avec les builds et les relecteurs, car le nouveau Bitbucket n'a plus de colonne de droite ;
+- un merge check est visible de tous, le contraire de « privé ».
+
+**Titre.** Le panneau n'ajoute **ni titre ni cadre** : Bitbucket affiche le titre du manifest en tête du panneau dépliable. Ce titre dit à quoi sert le panneau, même replié :
+- « Defendable: explain before you merge » ;
+- « Defendable : explique avant de merger ».
+
+Forge le traduit selon la langue de Bitbucket (`app/locales/`, l'anglais sert de repli). Hors production, Bitbucket ajoute le nom de l'environnement, par exemple « (default) ».
 
 | Élément | Composant Atlaskit | Réglage |
 |---|---|---|
 | Chargement du panneau | `Spinner` | `size="small"`, libellé accessible « Loading » |
-| Texte d'accueil | `Text` | `font.body` |
-| Langue | `Fieldset` + `Radio` en ligne | légende « Language » ; pas de `Select`, dont le menu était coupé par l'iframe |
-| Démarrer | `Button` | `primary`, icône micro si la voix est disponible |
+| Texte d'accueil | `Text` | `font.body` : quoi (quelques questions, à voix haute), combien de temps (deux minutes), ce qu'on obtient (un résumé privé) |
+| Démarrer | `Button` | `primary`, « Explain my changes », icône micro si la voix est disponible ; en premier sur la ligne |
+| Langue | `Radio` en ligne à côté du bouton | groupe nommé pour les lecteurs d'écran (`Box role="radiogroup"`, « Language »), sans légende visible ; passe sous le bouton si la place manque ; pas de `Select`, dont le menu était coupé par l'iframe |
 | Attente longue | `Spinner` + `Text` | « Reading your pull request… » / « Writing your summary… » + « This can take up to 30 seconds. » |
 | Confidentialité | `Text` | `small`, `color.text.subtlest` |
 | Progression | icône IA + `Text` | `small`, `color.text.subtle`, « Question 2 of 4 » |
@@ -56,7 +65,7 @@ Le panneau n'ajoute **ni titre ni cadre** : Bitbucket affiche déjà « Defendab
 | Citation | `Text` avec bordure gauche | `color.text.subtle`, guillemets de la langue |
 
 ## 5. Comportements revus
-- Le micro est demandé au clic sur Start, pas au milieu de la première question.
+- Le micro est demandé au clic sur Explain my changes, pas au milieu de la première question.
 - Une conversation reprise revient en pause : le navigateur exige un clic avant de parler ou d'écouter.
 - Reprendre la voix garde ce qui a déjà été dit ou tapé ; taper coupe la voix, rien ne part sans Send.
 - Repeat relit la question seule, sans l'accueil ni la réaction.

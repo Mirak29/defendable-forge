@@ -10,7 +10,10 @@ permissions:
 modules:
   bitbucket:repoPullRequestOverviewPanel:
     - key: defendable-panel
-      title: Defendable
+      # The panel header says what the panel is for, in the reader's
+      # language (see translations below), even while it is collapsed.
+      title:
+        i18n: panel.title
       resource: panel
       resolver:
         function: resolver
@@ -24,6 +27,16 @@ modules:
 resources:
   - key: panel
     path: static
+# Texts Bitbucket shows outside the panel. English is the fallback for every
+# other language, so it must hold every key.
+translations:
+  resources:
+    - key: en-US
+      path: locales/en-US.json
+    - key: fr-FR
+      path: locales/fr-FR.json
+  fallback:
+    default: en-US
 app:
   runtime:
     name: nodejs24.x
