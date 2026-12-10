@@ -1,7 +1,7 @@
 // What comes back from the model is checked here, once, before the session
 // trusts it: tool arguments are parsed, questions must point at the diff,
 // statuses must be known values. Inputs are `unknown` on purpose.
-import type { ChangedFile, Move, PlanQuestion, Status, Summary } from './types'
+import type { ChangedFile, Move, PlanQuestion, QuestionKind, Status, Summary } from './types'
 
 export const MIN_QUESTIONS = 3
 export const MAX_QUESTIONS = 10
@@ -21,16 +21,35 @@ export function toolArguments(response: unknown, name: string): Raw {
   return typeof args === 'string' ? record(JSON.parse(args)) : record(args)
 }
 
-/** Keeps 3 to 10 questions on files of the diff; a line outside it is cleared. */
+/** Words that open a question, after "and" or "et". */
+const ASKING =
+  /(?:,\s*|\s)(?:and|et)\s+(?:qu['’]|(?:que|quel|quelle|quels|quelles|comment|pourquoi|combien|où|quand|est-ce|what|how|why|which|when|where|who|does|do|did|is|are|would|could|can|will)(?=[\s'’-]|$))/i
+
+/** Two questions in one: two question marks, or a second ask after "and" / "et". */
+export const isCompound = (question: string) => (question.match(/\?/g) ?? []).length > 1 || ASKING.test(question)
+
+/** The questions of the plan in the order asked: the opener, then each kind in turn. */
+function inTurns(plan: Raw): { kind: QuestionKind; q: Raw }[] {
+  const lists = (['around', 'choice', 'what_if'] as const).map((kind) => list(plan[kind]).map((q) => ({ kind, q })))
+  const turns = Array.from({ length: Math.max(0, ...lists.map((l) => l.length)) }, (_, i) => lists.flatMap((l) => l[i] ?? []))
+  const opener = plan.opener ? [{ kind: 'opener' as const, q: record(plan.opener) }] : []
+  return [...opener, ...turns.flat()]
+}
+
+/**
+ * Keeps 3 to 10 questions on files of the diff; a line outside it is cleared.
+ * A question that asks two things is dropped, unless fewer than 3 would remain.
+ */
 export function checkPlan(raw: unknown, files: ChangedFile[]): [PlanQuestion, ...PlanQuestion[]] {
   const byFile = new Map(files.map((f) => [f.file, new Set(f.lines)]))
-  const kept: PlanQuestion[] = list(record(raw).questions)
-    .filter((q) => text(q.question) && typeof q.file === 'string' && byFile.has(q.file))
+  const onDiff = inTurns(record(raw)).filter(({ q }) => text(q.question) && typeof q.file === 'string' && byFile.has(q.file))
+  const single = onDiff.filter(({ q }) => !isCompound(text(q.question)))
+  const kept: PlanQuestion[] = (single.length >= MIN_QUESTIONS ? single : onDiff)
     .slice(0, MAX_QUESTIONS)
-    .map((q, i) => {
+    .map(({ kind, q }, i) => {
       const file = q.file as string
       const line = typeof q.line === 'number' && byFile.get(file)?.has(q.line) ? q.line : null
-      return { id: `q${i + 1}`, topic: text(q.topic), file, line, question: text(q.question) }
+      return { id: `q${i + 1}`, kind, topic: text(q.topic), file, line, question: text(q.question) }
     })
   const [first, ...rest] = kept
   if (!first || kept.length < MIN_QUESTIONS) {

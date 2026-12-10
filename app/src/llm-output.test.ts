@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { toolArguments, checkPlan, checkMove, checkSummary, checkHeard } from './llm-output'
+import { toolArguments, checkPlan, checkMove, checkSummary, checkHeard, isCompound } from './llm-output'
 
 const files = [{ file: 'src/payments/webhook.ts', lines: [9, 20, 21] }]
 
@@ -19,16 +19,16 @@ test('a response without the tool call is an error', () => {
 
 test('a plan keeps 3 to 10 questions on changed files, with their own ids', () => {
   const q = (n: number, file = 'src/payments/webhook.ts') => ({ topic: `t${n}`, file, line: 20, question: `Q${n}?` })
-  const plan = checkPlan({ questions: Array.from({ length: 11 }, (_, i) => q(i + 1)) }, files)
+  const plan = checkPlan({ what_if: Array.from({ length: 11 }, (_, i) => q(i + 1)) }, files)
   assert.equal(plan.length, 10)
   assert.deepEqual(plan.map((p) => p.id), ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9', 'q10'])
-  assert.throws(() => checkPlan({ questions: [q(1), q(2)] }, files), /at least 3/)
+  assert.throws(() => checkPlan({ what_if: [q(1), q(2)] }, files), /at least 3/)
 })
 
 test('a question on a file outside the diff is dropped, a wrong line is cleared', () => {
   const plan = checkPlan(
     {
-      questions: [
+      what_if: [
         { topic: 'a', file: 'src/payments/webhook.ts', line: 999, question: 'A?' },
         { topic: 'b', file: 'src/other.ts', line: 1, question: 'B?' },
         { topic: 'c', file: 'src/payments/webhook.ts', line: 9, question: 'C?' },
@@ -87,4 +87,29 @@ test('a summary keeps one known status per planned question', () => {
     ['q1', 'clear', 'src/payments/webhook.ts', 20],
     ['q2', 'not_discussed', 'src/payments/webhook.ts', 9],
   ])
+})
+
+test('a question that asks two things is compound, in English or French', () => {
+  assert.equal(isCompound('Comment le montant est-il calculé, et que donne-t-il pour 19,99 ?'), true)
+  assert.equal(isCompound('How long does it take, and what does the provider do meanwhile?'), true)
+  assert.equal(isCompound('Why retry here? What else could you do?'), true)
+  assert.equal(isCompound('Pendant que les tentatives se déroulent, que voit le fournisseur ?'), false)
+  assert.equal(isCompound('Why keep the ids in memory and not in the database?'), false)
+  assert.equal(isCompound('Que se passe-t-il si le paiement et le remboursement arrivent ensemble ?'), false)
+})
+
+test('a plan opens with the easy question, then takes turns: code around, a choice, what happens when', () => {
+  const q = (topic: string) => ({ topic, file: 'src/payments/webhook.ts', line: 20, question: `${topic}?` })
+  const plan = checkPlan({ opener: q('o'), around: [q('a1'), q('a2')], choice: [q('c1'), q('c2')], what_if: [q('w1')] }, files)
+  assert.deepEqual(plan.map((p) => [p.topic, p.kind]), [
+    ['o', 'opener'], ['a1', 'around'], ['c1', 'choice'], ['w1', 'what_if'], ['a2', 'around'], ['c2', 'choice'],
+  ])
+})
+
+test('a question asking two things is dropped, as long as 3 questions remain', () => {
+  const q = (question: string) => ({ topic: question, file: 'src/payments/webhook.ts', line: 20, question })
+  const two = 'How is it computed, and what does it give?'
+  const kept = checkPlan({ what_if: [q('A?'), q(two), q('B?'), q('C?')] }, files)
+  assert.deepEqual(kept.map((p) => [p.id, p.question]), [['q1', 'A?'], ['q2', 'B?'], ['q3', 'C?']])
+  assert.equal(checkPlan({ what_if: [q('A?'), q(two), q('B?')] }, files).length, 3)
 })

@@ -2,7 +2,7 @@
 // move after each answer, write the private summary. Each returns its result
 // through one forced tool call, checked by llm-output.js.
 import { changedFiles, numberDiff } from './diff'
-import { MAX_QUESTIONS, MIN_QUESTIONS } from './llm-output'
+import { MAX_QUESTIONS } from './llm-output'
 import { spoken } from './session'
 import type { Lang, PrContext, Session } from './types'
 
@@ -25,13 +25,14 @@ const DATA_RULE =
 // failure paths. Not an exam: few questions, one idea each, a kind tone.
 export const PLANNER = `You help a developer keep understanding the codebase they change. Before their pull request is merged, they explain it out loud in a short spoken conversation, as with a curious teammate, not an exam. Much of the code was probably written with an AI assistant. Find where their understanding is thin, so they can go further.
 
-Ask {count} questions, each about one point that matters. Never about style, naming or formatting.
+Ask {count} questions in all, the opener included, each about one point that matters. Never about style, naming or formatting.
 
-# Mix three kinds of questions
-1. The code around the change: how it meets existing code it relies on, or that relies on it. A contract, a caller, a timeout, a shared state, a team rule. Use "Existing code linked to the change" when it is given, and ask at least two of these then.
-2. Their choices: why this way and not another. Which alternative they set aside, what their choice costs, when it would stop being right. Ask at least two of these.
-3. What happens when: a failure, slowness, a retry, a duplicate, two things at once, an edge input, or a claim of the description that the code does not keep.
-Start with an easy question about what the change is for, then go deeper. Two questions never cover the same point.
+# The kinds of questions
+- opener: one easy question about what the change is for.
+- around: the code around the change, how it meets existing code it relies on, or that relies on it. A contract, a caller, a timeout, a shared state, a team rule. Use "Existing code linked to the change" when it is given, and ask at least two of these then.
+- choice: their choices, why this way and not another. Which alternative they set aside, what their choice costs, when it would stop being right. At least two.
+- what_if: what happens when. A failure, slowness, a retry, a duplicate, two things at once, an edge input, or a claim of the description that the code does not keep.
+Two questions never cover the same point.
 
 # How each question sounds
 - It is read aloud by a speech synthesizer: plain spoken words, no markdown, no code, never a file path or a line number. Name code the way a person says it ("the retry helper", "the fulfillment client").
@@ -97,32 +98,36 @@ ${numberDiff(context.diff)}
 </pull_request>`
 }
 
+const QUESTION = {
+  type: 'object',
+  properties: {
+    topic: { type: 'string' },
+    file: { type: 'string' },
+    line: { type: 'integer' },
+    question: { type: 'string', description: 'One question, one idea.' },
+  },
+  required: ['topic', 'file', 'line', 'question'],
+}
+
+// Separate lists make the mix of kinds part of the answer's shape, which the
+// model follows more reliably than a rule in the prompt (seen in Bitbucket).
+const kindList = (minItems: number, description: string) => ({ type: 'array', minItems, items: QUESTION, description })
+
 export const TOOLS = {
   plan: {
     type: 'function',
     function: {
       name: 'plan_questions',
-      description: 'The questions of the conversation, in order.',
+      description: 'The questions of the conversation, by kind. The panel asks the opener first, then each kind in turn.',
       parameters: {
         type: 'object',
         properties: {
-          questions: {
-            type: 'array',
-            minItems: MIN_QUESTIONS,
-            maxItems: MAX_QUESTIONS,
-            items: {
-              type: 'object',
-              properties: {
-                topic: { type: 'string' },
-                file: { type: 'string' },
-                line: { type: 'integer' },
-                question: { type: 'string' },
-              },
-              required: ['topic', 'file', 'line', 'question'],
-            },
-          },
+          opener: { ...QUESTION, description: 'An easy question about what the change is for.' },
+          around: kindList(1, 'How the change meets existing code it relies on or that relies on it.'),
+          choice: kindList(2, 'Why this way and not another: the alternative set aside, the cost, when it stops being right.'),
+          what_if: kindList(1, 'What happens on a failure, slowness, a retry, a duplicate, two things at once or an edge input.'),
         },
-        required: ['questions'],
+        required: ['opener', 'around', 'choice', 'what_if'],
       },
     },
   },

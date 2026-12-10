@@ -71,3 +71,9 @@ test('a bigger change gets more questions, from 5 to 10', () => {
   assert.equal(questionCount(added(80)), 7)
   assert.equal(questionCount(added(5000)), 10)
 })
+
+test('the plan asks for an opener, then lists by kind, with at least two choices to defend', () => {
+  const { properties, required } = TOOLS.plan.function.parameters
+  assert.deepEqual(required, ['opener', 'around', 'choice', 'what_if'])
+  assert.deepEqual([properties.around.minItems, properties.choice.minItems, properties.what_if.minItems], [1, 2, 1])
+})

@@ -19,9 +19,17 @@ export type PrContext = {
   related?: { path: string; why: string; text: string }[]
 }
 
+/**
+ * What a question is about (see docs/QUESTIONS.md): the opener on what the
+ * change is for, the code around it, a choice to defend, what happens when.
+ */
+export type QuestionKind = 'opener' | 'around' | 'choice' | 'what_if'
+
 /** One planned question, tied to a place in the diff. */
 export type PlanQuestion = {
   id: string
+  /** absent from plans made before kinds existed */
+  kind?: QuestionKind
   topic: string
   file: string
   /** a changed line of the file, or null when the model pointed elsewhere */

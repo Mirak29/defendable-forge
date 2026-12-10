@@ -26,4 +26,6 @@ Et pour que ça reste une conversation, pas un interrogatoire :
 - on commence par une question facile sur le but du changement ;
 - le résumé dit quoi relire, nomme le fichier existant concerné et propose une prochaine étape concrète.
 
+Ces règles ne restent pas dans le prompt : au premier essai dans Bitbucket, le modèle a posé une question double et aucune question de choix. Le format de réponse demande donc une question d'ouverture puis une liste par famille (au moins 2 « choix », 1 « autour », 1 « et si »), que le serveur pose à tour de rôle (`app/src/llm-output.ts`). Une question double (deux points d'interrogation, ou « et que… », « and what… ») est retirée tant qu'il en reste au moins 3. On ne redemande pas au modèle : le resolver a environ 25 secondes et un plan en prend déjà une quinzaine.
+
 Limite connue : seuls les imports relatifs JavaScript et TypeScript sont suivis.
