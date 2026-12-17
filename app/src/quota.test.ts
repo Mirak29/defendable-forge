@@ -54,7 +54,7 @@ test('past its thinking allowance a reflection still advances once on Continue, 
   assert.equal(row.budget, 9)
   row.calls = row.budget
   modelCalls.length = 0
-  assert.deepEqual(await ask('session:think', panel, { text: 'Still thinking', final: false }), { wait: true })
+  assert.deepEqual(await ask('session:think', panel, { text: 'Still thinking', final: false }), { manual: true })
   await answer(panel)
   assert.equal(panel.state.failure, null)
   assert.equal(panel.state.session?.asked, 2)

@@ -31,6 +31,8 @@ export type PlanQuestion = {
   concept?: import('./learning/taxonomy').Concept
   assisted?: boolean
   hinted?: boolean
+  /** answered past the AI allowance: the answer stays private and never counts for the team */
+  unassessed?: boolean
   hint?: string
   id: string
   /** absent from plans made before kinds existed */
@@ -113,7 +115,7 @@ export type Session = {
    * A move prepared at a pause, applied by commit if nothing was said since.
    * Preserve the exact submitted answer.
    */
-  pending?: { final?: boolean; turns: number; answer: string; move: Move }
+  pending?: { final?: boolean; turns: number; answer: string; move: Move; unassessed?: true }
   /** the author chose to show reviewers their badge in the panel */
   shared?: boolean
   createdAt: number
@@ -180,6 +182,8 @@ export type Reply = {
   ready?: true
   /** another tab is doing this paid work: read the result again shortly */
   working?: true
+  /** no AI may judge this answer: only the developer's Continue ends it */
+  manual?: true
   stale?: true
 }
 

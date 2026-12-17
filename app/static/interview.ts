@@ -27,6 +27,8 @@ export type InterviewState = {
   blocked: boolean
   /** listening for a while without hearing a word */
   silent: boolean
+  /** no AI judges this answer: it ends only when they select Continue */
+  manual?: boolean
 }
 
 /** What the conversation needs from Forge and the browser. */
@@ -72,6 +74,8 @@ export class Interview {
   private heard = { last: 0, since: 0, any: false, resumed: false }
   private waitingSince: number | null = null
   private judging = false
+  /** the automatic check in flight, so Continue can use its result instead of paying again */
+  private judgment: { text: string; turns?: number; reply: Promise<Reply> } | null = null
   private spokenTurns = 0
   private speechRun = 0
   private summaryAsked: string | null = null
@@ -215,10 +219,13 @@ export class Interview {
   async send() {
     const text = this.state.draft.trim()
     if (!text || this.state.busy || text.length > MAX_ANSWER_CHARS) return
+    const earlier = this.judgment
     this.quiet()
     // A refused microphone keeps its notice: the next question is typed too.
     this.set({ voice: this.resting(), busy: 'think', failure: null, mic: this.state.blocked ? this.state.mic : null })
-    const result = await this.deps.ask('session:think', { text, ...this.cursor(), final: true })
+    // A check already judging exactly these words decides for Continue.
+    if (earlier?.text.trim() === text && earlier.turns === this.cursor().turns && (await earlier.reply).ready) return this.commit(text)
+    const result = await this.deps.ask('session:think', { text, ...this.cursor(), final: true, explicit: true })
     if (result.problem) return this.fail(result.problem, () => void this.send())
     if (result.ready) return this.commit(text)
     this.set({ busy: '' })
@@ -310,6 +317,7 @@ export class Interview {
 
   private readTurn(session: SessionView) {
     this.spokenTurns = session.turns.length
+    this.set({ manual: false })
     const last = session.turns.at(-1)
     if (this.state.blocked) this.set({ voice: this.resting() })
     else if (!session.typed && this.deps.canListen && last?.role === 'ai') void this.sayThenListen(last)
@@ -371,7 +379,7 @@ export class Interview {
 
   // A few times a second: is this pause worth asking the model about?
   private checkPause() {
-    if (this.judging || this.state.busy) return
+    if (this.judging || this.state.busy || this.state.manual) return
     if (this.state.draft.trim().length > MAX_ANSWER_CHARS) return this.pause()
     const now = Date.now()
     this.hintAfterSilence(now)
@@ -387,7 +395,12 @@ export class Interview {
     const askedAt = Date.now()
     const run = this.speechRun
     this.judging = true
-    const result = await this.deps.ask('session:think', { text, ...this.cursor(), final })
+    const reply = this.deps.ask('session:think', { text, ...this.cursor(), final })
+    const judgment = { text, turns: this.cursor().turns, reply }
+    this.judgment = judgment
+    const result = await reply
+    if (this.judgment === judgment) this.judgment = null
+    if (result.manual) this.set({ manual: true })
     if (run !== this.speechRun) return
     this.judging = false
     if (this.listener) this.weigh(result, text, askedAt) // else paused, typed or stopped meanwhile

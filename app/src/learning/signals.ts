@@ -3,7 +3,7 @@ import { known, type Concept, type Signal } from './taxonomy'
 
 function eligible(session: Session, item: SummaryItem): Signal | undefined {
   const q = session.plan.find(q => q.id === item.questionId)
-  if (!known(q?.concept) || q.assisted || q.hinted) return
+  if (!known(q?.concept) || q.assisted || q.hinted || q.unassessed) return
   const answers = session.turns.filter(t => t.role === 'dev' && t.questionId === q.id)
   if (!answers.length) return
   const outcome = item.status === 'recheck' ? 'open' : answers.length > 1 ? 'clarified' : 'clear'

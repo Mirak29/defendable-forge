@@ -40,6 +40,7 @@ export type Copy = {
     paused: string
     thinking: string
     typed: (key: string) => string
+    manual: (key: string) => string
     noVoice: (key: string) => string
   }
   actions: string
@@ -102,6 +103,7 @@ export const COPY: Copy = {
     paused: 'Type your answer, or select Resume to speak.',
     thinking: 'Defendable is reading your answer.',
     typed: (key) => `Select Continue or press ${key} when you’re done.`,
+    manual: (key) => `Take your time, then select Continue or press ${key} when you’re done.`,
     noVoice: (key) => `Type your answer, then select Continue or press ${key}.`,
   },
   actions: 'Answer actions',

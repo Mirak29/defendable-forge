@@ -224,3 +224,105 @@ test('duplicate start requests never use up a legitimate reflection', async () =
   }
   assert.deepEqual(starts(), [DAILY.start.account, DAILY.start.account])
 })
+
+/** A panel with a simulated microphone: say() is what speech recognition hears. */
+function voice(id = 7) {
+  let heard: (text: string) => void = () => assert.fail('not listening')
+  const panel = new Interview({
+    ask: (name, payload) => handlers.get(name)!({ context: context(id), payload }),
+    drafts: new Map(),
+    canListen: true,
+    speak: async () => {},
+    askForMicrophone: async () => null,
+    stopSpeaking: () => {},
+    listen: (onText) => { heard = onText; return { stop() {} } },
+  })
+  return { panel, say: (text: string) => heard(text) }
+}
+
+const devTurns = () => (db.get(key()) as Session).turns.filter(t => t.role === 'dev')
+
+test('Continue during an automatic check pays for one judgement, not two', async t => {
+  fresh()
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: Date.UTC(2026, 11, 17, 10) })
+  const { panel, say } = voice()
+  await panel.start(false)
+  await tick()
+  modelCalls.length = 0
+  const held = hold('next_move')
+  say('It retries')
+  t.mock.timers.tick(8300)
+  await held.entered
+  const click = panel.send()
+  await tick()
+  held.release()
+  await click
+  await tick()
+  assert.deepEqual(modelCalls, ['next_move'])
+  assert.equal((db.get(key()) as Session).calls, 1)
+  assert.equal(panel.state.session?.asked, 2)
+  assert.equal(devTurns().length, 1)
+  panel.dispose()
+})
+
+test('words added while a check runs are the answer Continue sends', async t => {
+  fresh()
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: Date.UTC(2026, 11, 17, 10) })
+  const { panel, say } = voice()
+  await panel.start(false)
+  await tick()
+  const held = hold('next_move')
+  say('It retries on timeout')
+  t.mock.timers.tick(1500)
+  await held.entered
+  say('It retries on timeout and backs off')
+  const click = panel.send()
+  await tick()
+  held.release()
+  await click
+  await tick()
+  assert.equal(devTurns()[0]?.text, 'It retries on timeout and backs off')
+  assert.equal(panel.state.session?.asked, 2)
+  panel.dispose()
+})
+
+test('past the allowance a short spoken answer waits for Continue, advances once, and never reaches team trends', async t => {
+  fresh()
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: Date.UTC(2026, 11, 17, 10) })
+  const { panel, say } = voice()
+  await panel.start(false)
+  await tick()
+  const row = db.get(key()) as Session
+  row.calls = row.budget
+  modelCalls.length = 0
+  say('It retries')
+  t.mock.timers.tick(10_000)
+  await tick(); await tick()
+  t.mock.timers.tick(10_000)
+  await tick()
+  assert.equal(panel.state.session?.asked, 1)
+  assert.equal(panel.state.manual, true)
+
+  const reopened = voice()
+  await reopened.panel.load()
+  reopened.panel.resume()
+  reopened.say('It retries')
+  t.mock.timers.tick(10_000)
+  await tick(); await tick()
+  assert.equal(reopened.panel.state.session?.asked, 1)
+  reopened.panel.dispose()
+
+  const cursor = { id: panel.state.session?.id, turns: panel.state.session?.turns.length }
+  await panel.send()
+  await tick()
+  assert.equal(panel.state.session?.asked, 2)
+  const again = await handlers.get('session:think')!({ context: context(), payload: { ...cursor, text: 'It retries', final: true, explicit: true } })
+  assert.equal(again.problem, 'conflict')
+  assert.deepEqual(modelCalls, [])
+  await panel.action('finish')
+  await tick(); await tick()
+  assert.equal(panel.state.session?.status, 'done')
+  assert.equal(panel.state.session?.summary?.items[0]?.status, 'recheck')
+  assert.deepEqual(panel.state.session?.signals?.filter(s => s.concept === 'timeouts'), [])
+  panel.dispose()
+})

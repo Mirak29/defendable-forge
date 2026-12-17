@@ -194,7 +194,7 @@ function Talking({ interview, state, session, t, problem, startOver }: AuthorPro
       lead={last?.lead}
       question={last?.text ?? ''}
       draft={state.draft}
-      help={helpText(t, { thinking, voice: state.voice, silent: state.silent, typed: Boolean(state.draft.trim()), blocked: state.blocked || Boolean(session.typed) })}
+      help={helpText(t, { thinking, voice: state.voice, silent: state.silent, manual: Boolean(state.manual), typed: Boolean(state.draft.trim()), blocked: state.blocked || Boolean(session.typed) })}
       canListen={canListen && !session.typed}
       blocked={state.blocked}
       notice={
@@ -218,10 +218,10 @@ function Talking({ interview, state, session, t, problem, startOver }: AuthorPro
 }
 
 /** The line under the answer: what the panel is doing and what the person can do now. */
-function helpText(t: Copy, state: { thinking: boolean; voice: VoiceState; silent: boolean; typed: boolean; blocked: boolean }) {
+function helpText(t: Copy, state: { thinking: boolean; voice: VoiceState; silent: boolean; manual: boolean; typed: boolean; blocked: boolean }) {
   if (state.thinking) return t.help.thinking
   if (!canListen || (state.blocked && state.voice !== 'listening')) return t.help.noVoice(SHORTCUT)
   if (state.voice === 'speaking') return t.help.speaking
-  if (state.voice === 'listening') return state.silent ? t.help.silent : t.help.listening
+  if (state.voice === 'listening') return state.manual ? t.help.manual(SHORTCUT) : state.silent ? t.help.silent : t.help.listening
   return state.typed ? t.help.typed(SHORTCUT) : t.help.paused
 }

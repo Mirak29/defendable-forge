@@ -315,12 +315,12 @@ async function started(where: Where, head: string | null, payload: unknown): Pro
   return { session: view(session) }
 }
 
-// Past the reflection's allowance a pause is never judged, and Continue
-// moves on without a model call. The summary still reads the answer.
-async function unjudged(where: Where, session: Session, answer: string, final: boolean): Promise<Reply> {
-  if (!final) return { wait: true }
+// Past the reflection's allowance no model judges an answer, so nothing
+// automatic may end it: only the developer's Continue moves on, once, and
+// the topic is kept out of team trends.
+async function unjudged(where: Where, session: Session, answer: string): Promise<Reply> {
   const move = { decision: 'next' as const, reaction: '' }
-  await write(where, session, { ...session, pending: { final, turns: session.turns.length, answer, move } })
+  await write(where, session, { ...session, pending: { final: true, turns: session.turns.length, answer, move, unassessed: true } })
   return { ready: true }
 }
 
@@ -343,9 +343,10 @@ resolver.define(
     const answer = answerOf(payload)
     if (!answer) return { problem: 'unexpected' }
     const final = payload?.final === true
+    const explicit = payload?.explicit === true
     const [pr] = await Promise.all([loadContext(where), verifyHead(where, session)])
     if (reusable(session, answer, final)) return {ready:true}
-    if (!canThink(session)) return unjudged(where, session, answer, final)
+    if (!canThink(session)) return explicit ? unjudged(where, session, answer) : { manual: true }
     const reserved = counted(session)
     await write(where, session, reserved)
     const raw = await askTool(MODELS.move, moveMessages(reserved, pr, answer, { final }), TOOLS.move, 1000)
@@ -370,9 +371,8 @@ resolver.define(
     // The source can change while the model considers a draft.
     await verifyHead(where, session)
     const { pending: _, ...rest } = session
-    if (payload?.hinted === true) {
-      rest.plan = rest.plan.map((q,i) => i === rest.current ? {...q, hinted:true} : q)
-    }
+    const marks = { ...(payload?.hinted === true && { hinted: true }), ...(pending.unassessed && { unassessed: true }) }
+    if (Object.keys(marks).length) rest.plan = rest.plan.map((q, i) => (i === rest.current ? { ...q, ...marks } : q))
     const updated = applyMove(rest, pending.answer, pending.move, Date.now())
     await write(where, session, updated)
     return { session: view(updated) }
