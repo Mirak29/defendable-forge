@@ -5,7 +5,7 @@
 1. Use a Bitbucket Cloud team workspace. Install the Forge app as a workspace admin. Use the existing development installation for testing. See [setup and checks](README.md).
 2. Open **Apps → Defendable → Try a sample PR**. Choose **Show what happens** or type an answer for optional Forge AI feedback. **See how the team learns** shows fictional contributions with local drafts. This example never publishes or opens an external editor.
 3. Open a pull request you authored. Expand **Defendable: explore your changes** and choose typing or voice. The first question is a preview.
-4. Answer once, choose **Finish for now** and review your private notes. Choose whether to contribute under **Help your team learn**. Sharing a badge is a separate choice. Keep the optional merge check non-blocking.
+4. Answer once, choose **Finish for now** and review your private notes. Choose whether to contribute under **Help your team learn**. Sharing a badge is a separate choice.
 5. To withdraw, return to the same summary and choose **Team learning → Withdraw contribution**. Starting over removes the entire reflection including the badge. A copied document remains under the destination product's controls.
 
 ## Optional settings for the Forge operator
@@ -61,4 +61,4 @@ The initial npm audit counted 5 high and 7 moderate findings, including affected
 
 The npm overrides pin prosemirror-view 1.44.4, css-what 8.1.0 and glob 15.0.3 (which resolves minimatch 11.0.13). Review each override when updating Atlaskit or Forge. Remove it once upstream resolves a patched version and the checks in [the stabilization report](../docs/STABILISATION.md) still pass. The peer override for @atlaskit/analytics-next-stable-react-context 1.0.1 uses the application's React dependency. Its upstream metadata still targets React 16. Verify a clean install, npm ls --all and the actual provider/consumer and panel behavior whenever React or Atlaskit changes.
 
-Older Bitbucket merge checks may still display cached topics until a code push or a reviewer status change. Refer to the live panel for sharing status. Keep the check optional and never trigger an artificial approval to refresh it.
+Earlier versions offered a merge check. It has been removed; the panel is the only place reviewers see a shared badge.

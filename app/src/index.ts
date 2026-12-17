@@ -20,8 +20,8 @@ import { MODELS, TOOLS, questionCount, planMessages, moveMessages, summaryMessag
 import { toolArguments, checkPlan, checkMove, checkSummary } from './llm-output'
 import { vocabularyOf } from './vocabulary'
 import { newSession, applyMove, finish, skipTopic, share } from './session'
-import { panelFor, identity } from './merge-check'
-import { previewOf } from './badge'
+import { panelFor, identity } from './reviewer'
+import { isShared, previewOf } from './badge'
 import { field } from './field'
 import { sessionKey, contextKey, live, retentionOptions } from './store'
 import { MAX_ANSWER_CHARS, Problem, type PrContext, type Reply, type Session, type SessionView, type Where } from './types'
@@ -112,7 +112,7 @@ function view(session: Session | undefined | null): SessionView | null {
     summary: withReferences(session),
     vocabulary: session.vocabulary ?? [],
     prUrl: session.prUrl ?? null,
-    shared: session.shared === true,
+    shared: isShared(session),
     badge: previewOf(session),
   }
 }
@@ -375,7 +375,7 @@ resolver.define('session:feedback', safely(async ({ context, payload }) => {
     summary.useful = data.useful
   } else {
     const item = summary.items.find(i => i.questionId === data?.questionId)
-    if (!item || current.shared || typeof data?.disputed !== 'boolean') throw new Problem('conflict')
+    if (!item || isShared(current) || typeof data?.disputed !== 'boolean') throw new Problem('conflict')
     item.disputed = data.disputed
   }
   const base = typeof data?.useful === 'boolean' ? current : withdraw(current)
@@ -459,4 +459,3 @@ resolver.define('team:get', safely(async ({ context }) => {
 
 export const handler = resolver.getDefinitions()
 
-export { check } from './merge-check'

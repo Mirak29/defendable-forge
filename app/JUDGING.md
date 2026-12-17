@@ -8,7 +8,7 @@ Defendable asks a developer about their changes before review. The developer get
 2. Review the requested repository and pull request read permissions and app storage. Confirm installation. Open any repository you can read in that workspace. Refresh the repository page if it was already open.
 3. In the repository sidebar, open **Apps → Defendable**. Expand the sidebar if collapsed. Allow access if prompted.
 
-No API key, microphone, merge check, Jira or Confluence configuration is required.
+No API key, microphone, Jira or Confluence configuration is required.
 
 ## First minute
 

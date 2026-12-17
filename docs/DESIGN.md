@@ -61,7 +61,7 @@ Studied, then applied on 2026-12-09. Sources: atlassian.design (foundations, con
 | Quote | `Text` with a left border | `color.text.subtle`, typographic quotation marks |
 | Share | `Text` + bordered `Box` + `Button` | Preview badge isolates the badge from the private summary. Back to summary restores the topic list. Show to reviewers publishes it in the panel. Stop sharing withdraws it. |
 
-**Reviewer panel.** A reviewer receives only the badge shared by the author for the current commit. A visible panel refreshes every 15 seconds. The optional merge check gives static directions because Bitbucket can cache its result after consent changes. Never include revocable information in a check.
+**Reviewer panel.** A reviewer receives only the badge shared by the author for the current commit. A visible panel refreshes every 15 seconds. Defendable adds no merge check: Bitbucket caches check results beyond a change of consent, and a green check would read as an approval.
 
 ## 5. Behaviours reviewed
 - The microphone is requested on the click on Explain by voice, not in the middle of the first question.

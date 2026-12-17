@@ -1,15 +1,10 @@
-// Bitbucket caches successful checks beyond a change of consent.
-// Never include a revocable topic, location or author status here.
-import { previewOf } from './badge'
+// What a pull request's reader may see: the author gets their own panel,
+// everyone else only the badge the author shared for the current commit.
+import { isShared, previewOf } from './badge'
 import { field } from './field'
 import { sessionKey } from './store'
 import { requireReadable, type Get } from './pr-context'
 import { Problem, type Reply, type Session, type Where } from './types'
-
-export const check = () => ({
-  success: true,
-  message: 'Open Defendable in the overview to see what the author has shared. This is not a code approval.',
-})
 
 export async function identity(where: Where, get: Get) {
   const enc = encodeURIComponent
@@ -29,6 +24,6 @@ export async function panelFor(where: Where, get: Get, load: Read): Promise<Repl
   const { author, head } = await identity(where, get)
   if (author === where.accountId) return { head }
   const session = await load(sessionKey({ ...where, accountId: author }))
-  const current = session?.shared && head && session.headCommit === head
+  const current = isShared(session) && head && session.headCommit === head
   return { review: { badge: current ? previewOf(session) : null } }
 }

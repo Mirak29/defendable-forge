@@ -69,7 +69,7 @@ export type Copy = {
 export const COPY: Copy = {
   unsent: 'Unsent answer to the previous question',
   partial: { title: 'Partial review', body: 'Questions cover the first 60,000 characters of this diff.' },
-  noBadge: { title: 'No shared insights', body: 'The author’s answers are private. Older merge checks may be out of date.' },
+  noBadge: { title: 'No shared insights', body: 'The author has not shared what they explored for this commit. Their answers stay private.' },
   loading: 'Loading',
   intro: 'See what you might have missed',
   duration: '~1 min per topic',
@@ -125,7 +125,7 @@ export const COPY: Copy = {
     offer: 'Everyone with access to this pull request will see only this badge.',
     shared: 'Badge shared with reviewers',
     private: 'Answers, notes and feedback stay private. Team contributions are separate.',
-    refresh: 'This panel refreshes every 15 seconds. Older merge checks may be out of date.',
+    refresh: 'This panel refreshes every 15 seconds.',
     button: 'Share insights',
     stop: 'Stop sharing',
   },

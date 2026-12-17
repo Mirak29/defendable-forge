@@ -111,6 +111,6 @@ export function finish(session: Session, now: number): Session {
   return { ...session, plan, status: 'summarizing', current: plan.length, updatedAt: now }
 }
 
-/** Shows or hides the author's badge in the merge check; only a finished session has one. */
+/** Shows or hides the author's badge for reviewers; only a finished session has one. Sharing records the current format. */
 export const share = (session: Session, shared: boolean, now: number): Session =>
-  session.status === 'done' ? { ...session, shared, updatedAt: now } : session
+  session.status === 'done' ? { ...session, shared, ...(shared && { badgeVersion: 2 as const }), updatedAt: now } : session

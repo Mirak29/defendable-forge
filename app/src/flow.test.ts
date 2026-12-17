@@ -556,6 +556,22 @@ test('legacy author visit sets TTL once without changing the shared badge or the
   assert.equal(panel.state.session, null)
 })
 
+test('a share saved in an older format stays hidden from reviewers until the author shares again', async () => {
+  const panel = await reflect()
+  await panel.share(true)
+  const saved = db.get(sessionRow) as { badgeVersion?: number }
+  delete saved.badgeVersion
+  const reviewer = client('reviewer')
+  await reviewer.load()
+  assert.equal(reviewer.state.review?.badge, null)
+  await panel.load()
+  assert.equal(panel.state.session?.shared, false)
+  assert.equal(panel.state.session?.badge?.name, 'Explored by the author')
+  await panel.share(true)
+  await reviewer.refreshReview()
+  assert.equal(reviewer.getState().review?.badge?.message, panel.state.session?.badge?.message)
+})
+
 test('revoked access blocks repeated resolver calls and clears open panels', async () => {
   const owner = await reflect()
   await owner.share(true)

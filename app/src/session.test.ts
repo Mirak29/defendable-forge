@@ -79,6 +79,7 @@ test('only a finished session can be shared, and sharing can be undone', () => {
   const done = { ...asking, status: 'done' as const }
   const shared = share(done, true, 5)
   assert.equal(shared.shared, true)
+  assert.equal(share({ ...done, badgeVersion: undefined }, true, 5).badgeVersion, 2)
   assert.equal(shared.updatedAt, 5)
   assert.equal(share(shared, false, 6).shared, false)
 })

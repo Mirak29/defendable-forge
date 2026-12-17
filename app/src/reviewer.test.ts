@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { panelFor, check } from './merge-check'
+import { panelFor } from './reviewer'
 import { newSession } from './session'
 
 const where = { workspaceId: 'w', repoUuid: '{repo}', prId: 7, accountId: 'reviewer' }
@@ -26,7 +26,6 @@ test('only the live author badge crosses accounts, including after withdrawal an
   shared = true
   head = 'def5678'
   assert.equal((await read()).review?.badge, null)
-  assert.doesNotMatch(check().message, /Retries|Explained on/)
 })
 
 test('access failures never read storage', async () => {
