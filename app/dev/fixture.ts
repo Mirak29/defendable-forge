@@ -87,10 +87,13 @@ const results: Record<string, unknown> = {
   write_summary: { overall: 'private', items },
 }
 export let lastTokenLimit = 0
+/** Every model call, by tool name, so tests can prove when nothing is paid for. */
+export const modelCalls: string[] = []
 stub('@forge/llm', {
   async chat({ tool_choice, max_completion_tokens }: { tool_choice: { function: { name: string } }; max_completion_tokens: number }) {
     lastTokenLimit = max_completion_tokens
     const name = tool_choice.function.name
+    modelCalls.push(name)
     if (name === 'next_move') await beforeMove()
     const tool = { function: { name, arguments: results[name] } }
     return { choices: [{ message: { tool_calls: [tool] } }] }

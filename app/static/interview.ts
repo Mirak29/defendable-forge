@@ -14,8 +14,6 @@ export type Failure = { code: ProblemCode; retry: () => void }
 
 export type InterviewState = {
   session: SessionView | null
-  previewing?: boolean
-  preview?: Reply['preview']
   review?: Reply['review']
   busy: Busy
   voice: VoiceState
@@ -140,16 +138,6 @@ export class Interview {
     this.set({ draft: this.draft(), voice: this.resting() })
   }
 
-  private preparing?: Promise<Reply>
-
-  async preview() {
-    this.set({ previewing: true })
-    this.preparing ??= this.deps.ask('session:preview')
-    const { preview } = await this.preparing
-    this.preparing = undefined
-    this.set({ previewing: false, preview: this.state.session ? undefined : preview })
-  }
-
   private reviewRun = 0
 
   async refreshReview() {
@@ -164,9 +152,7 @@ export class Interview {
     this.set({ busy: 'plan', failure: null, mic: null })
     const { deps } = this
     const [result, mic] = await Promise.all([
-      this.preparing
-        ? this.preparing.then(() => deps.ask('session:start', { typed }))
-        : deps.ask('session:start', { typed }),
+      deps.ask('session:start', { typed }),
       // Asked as soon as they choose to talk, not in the middle of the first question.
       !typed && deps.canListen ? microphone(deps) : null,
     ])
@@ -266,7 +252,7 @@ export class Interview {
     if (result.problem) return this.fail(result.problem, () => void this.startOver())
     this.spokenTurns = 0
     this.summaryAsked = null
-    this.set({ busy: '', draft: '', displaced: undefined, preview: undefined })
+    this.set({ busy: '', draft: '', displaced: undefined })
     this.draft('')
     this.clearHint()
     this.adopt(null)
@@ -403,7 +389,7 @@ export class Interview {
     this.quiet()
     if (code === 'access') {
       this.set({
-        session: null, preview: undefined, displaced: undefined, draft: '', busy: '', voice: 'idle',
+        session: null, displaced: undefined, draft: '', busy: '', voice: 'idle',
         failure: { code, retry: () => void this.load() },
       })
       return

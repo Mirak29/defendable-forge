@@ -49,11 +49,6 @@ export function App() {
     return () => interview.dispose()
   }, [interview])
 
-  const welcome = !state.session && !state.review && !state.busy && !state.failure
-  useEffect(() => {
-    if (welcome) void interview.preview()
-  }, [welcome, interview])
-
   const reviewing = Boolean(state.review)
   useEffect(() => {
     if (!reviewing) return
@@ -120,7 +115,7 @@ function Screen({ interview, state, t, problem, startOver }: ScreenProps) {
   if (!session) {
     if (problem) return problem
     const start = (typed: boolean) => void interview.start(typed)
-    return <Intro previewing={state.previewing} preview={state.preview} onOpen={url => void router.open(url)} t={t} canListen={canListen} preparing={state.busy === 'plan'} onStart={start} />
+    return <Intro t={t} canListen={canListen} preparing={state.busy === 'plan'} onStart={start} />
   }
   return <Author interview={interview} state={state} t={t} problem={problem} startOver={startOver} session={session} />
 }

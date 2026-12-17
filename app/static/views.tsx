@@ -82,9 +82,6 @@ export const Waiting = ({ text, hint }: { text: string; hint?: string }) => (
 )
 
 type IntroProps = {
-  previewing?: boolean
-  preview?: import('../src/types').Reply['preview']
-  onOpen?: CodeProps['onOpen']
   t: Copy
   canListen: boolean
   preparing: boolean
@@ -95,20 +92,7 @@ function Wave({ active = false }: { active?: boolean }) {
   return <span aria-hidden="true" className={active ? 'def-wave def-wave-active' : 'def-wave'}><i /><i /><i /><i /><i /></span>
 }
 
-function WelcomeQuestion({ previewing, preparing, preview, onOpen, t }: Omit<IntroProps, 'canListen' | 'onStart'>) {
-  if (previewing && !preparing) return <Waiting text="Finding a question in your changes…" />
-  if (!preview || !onOpen) return <ol className="def-steps">{t.steps.map(step => <li key={step}>{step}</li>)}</ol>
-  return (
-    <div className="def-question" aria-live="polite">
-      <Stack space="space.075">
-        <Text as="p" size="large" weight="medium">{preview.question}</Text>
-        <CodeLink location={preview} prUrl={preview.prUrl} onOpen={onOpen} hint={t.openDiff} />
-      </Stack>
-    </div>
-  )
-}
-
-export function Intro({ previewing, preview, onOpen, t, canListen, preparing, onStart }: IntroProps) {
+export function Intro({ t, canListen, preparing, onStart }: IntroProps) {
   return (
     <Stack space="space.200">
       <div className="def-row">
@@ -119,7 +103,7 @@ export function Intro({ previewing, preview, onOpen, t, canListen, preparing, on
         <span className="def-label def-duration"><ClockIcon label="" size="small" />{t.duration}</span>
       </div>
       <p>Explore one question about this change. Get a private summary of what to check before review.</p>
-      <WelcomeQuestion previewing={previewing} preparing={preparing} preview={preview} onOpen={onOpen} t={t} />
+      <ol className="def-steps">{t.steps.map(step => <li key={step}>{step}</li>)}</ol>
       {!canListen && <Text as="p" color="color.text.subtle">{t.noVoice}</Text>}
       {preparing ? (
         <Waiting text={t.preparing} hint={t.waitHint} />
@@ -547,7 +531,7 @@ export function ProblemNotice({ t, code, onRetry, onStartOver }: ProblemProps) {
   const action =
     code === 'session_lost'
       ? { label: t.startOver, onClick: onStartOver }
-      : onRetry && code !== 'not_in_pr'
+      : onRetry && code !== 'not_in_pr' && code !== 'limit'
         ? { label: t.tryAgain, onClick: onRetry }
         : undefined
   return <Notice appearance={code === 'unexpected' ? 'error' : 'warning'} message={t.problems[code]} action={action} />

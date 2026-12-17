@@ -19,7 +19,8 @@ import { changedFiles } from './diff'
 import { MODELS, TOOLS, questionCount, planMessages, moveMessages, summaryMessages, type ChatMessage } from './prompts'
 import { toolArguments, checkPlan, checkMove, checkSummary } from './llm-output'
 import { vocabularyOf } from './vocabulary'
-import { newSession, applyMove, finish, skipTopic, share } from './session'
+import { newSession, applyMove, finish, skipTopic, share, canThink, canSummarize, counted } from './session'
+import { reserve } from './quota'
 import { panelFor, identity } from './reviewer'
 import { isShared, previewOf } from './badge'
 import { field } from './field'
@@ -159,7 +160,7 @@ async function write(where: Where, expected: Session | null, next: Session | nul
     contribution?.(tx)
     if (next) {
       const options = retentionOptions(next, expected === next)
-      if (pr) tx.set(contextKey(where), pr, undefined, options).delete('preview:' + key)
+      if (pr) tx.set(contextKey(where), pr, undefined, options).delete('plan:' + key)
       if (next.status === 'done') tx.delete(contextKey(where))
       // Return the same revision to the caller that we persist in this transaction.
       next.revision = randomUUID()
@@ -224,8 +225,8 @@ resolver.define(
   }),
 )
 
-// Only the plan is cached. Never copy the diff or a personal answer into a preview.
-async function prepare(where: Where) {
+// Access and a usable diff are checked before anything is charged.
+async function readableChange(where: Where) {
   const { author, head } = await identity(where, bitbucketGet)
   if (author !== where.accountId) throw new Problem('not_in_pr')
   const pr = await gatherContext(bitbucketGet, where)
@@ -233,27 +234,30 @@ async function prepare(where: Where) {
   if (!pr.diff.trim()) throw new Problem('no_changes')
   const files = changedFiles(pr.diff)
   if (!files.length) throw new Problem('unsupported')
-  const key = 'preview:' + sessionKey(where)
+  return { pr, files, head }
+}
+
+// Only the plan is cached, so a retried start does not pay twice. Never copy
+// the diff or a personal answer into it.
+async function planFor(where: Where, { pr, files, head }: Awaited<ReturnType<typeof readableChange>>) {
+  const key = 'plan:' + sessionKey(where)
   const cached = await kvs.get<{ head: string; plan: ReturnType<typeof checkPlan> }>(key)
-  if (cached?.head === head) return { pr, plan: cached.plan }
+  if (cached?.head === head) return cached.plan
   const raw = await askTool(MODELS.plan, planMessages(pr), TOOLS.plan, 4000)
   const plan = checkPlan(raw, files)
   plan.splice(questionCount(pr.diff))
   await kvs.set(key, { head, plan }, { ttl: { value: 1, unit: 'HOURS' } })
-  return { pr, plan }
+  return plan
 }
-
-resolver.define('session:preview', safely(async ({ context }) => {
-  const { pr, plan } = await prepare(whereFrom(context))
-  const { question, file, line } = plan[0]
-  return { preview: { question, file, line, prUrl: pr.url } }
-}))
 
 resolver.define(
   'session:start',
   safely(async ({ context, payload }) => {
     const where = whereFrom(context)
-    const { pr, plan } = await prepare(where)
+    const change = await readableChange(where)
+    await reserve('start', where.accountId)
+    const plan = await planFor(where, change)
+    const { pr } = change
     const created = newSession({
       id: randomUUID(),
       accountId: where.accountId,
@@ -270,6 +274,15 @@ resolver.define(
     return { session: view(session) }
   }),
 )
+
+// Past the reflection's allowance a pause is never judged, and Continue
+// moves on without a model call. The summary still reads the answer.
+async function unjudged(where: Where, session: Session, answer: string, final: boolean): Promise<Reply> {
+  if (!final) return { wait: true }
+  const move = { decision: 'next' as const, reaction: '' }
+  await write(where, session, { ...session, pending: { final, turns: session.turns.length, answer, move } })
+  return { ready: true }
+}
 
 function reusable(session: Session, answer: string, final: boolean) {
   const pending = session.pending
@@ -292,10 +305,13 @@ resolver.define(
     const final = payload?.final === true
     const [pr] = await Promise.all([loadContext(where), verifyHead(where, session)])
     if (reusable(session, answer, final)) return {ready:true}
-    const raw = await askTool(MODELS.move, moveMessages(session, pr, answer, { final }), TOOLS.move, 1000)
+    if (!canThink(session)) return unjudged(where, session, answer, final)
+    const reserved = counted(session)
+    await write(where, session, reserved)
+    const raw = await askTool(MODELS.move, moveMessages(reserved, pr, answer, { final }), TOOLS.move, 1000)
     const move = checkMove(raw, { final })
     if (move.decision === 'wait') return { wait: true }
-    await write(where, session, { ...session, pending: { final, turns: session.turns.length, answer, move } })
+    await write(where, reserved, { ...reserved, pending: { final, turns: reserved.turns.length, answer, move } })
     return { ready: true }
   }),
 )
@@ -343,14 +359,18 @@ resolver.define(
     const where = whereFrom(context)
     const session = await currentSession(where, payload)
     if (session.status !== 'summarizing') return verifiedReply(where, session)
+    if (!canSummarize(session)) throw new Problem('limit')
     await verifyHead(where, session)
     const pr = await loadContext(where)
-    const discussed = finish(session, Date.now())
+    // Counted before the call: a second tab gets a conflict instead of a second summary.
+    const reserved = counted(session)
+    await write(where, session, reserved)
+    const discussed = finish(reserved, Date.now())
     discussed.turns = discussed.turns.filter(t => discussed.plan.some(q => t.questionId === q.id))
     const raw = await askTool(MODELS.summary, summaryMessages(discussed, pr), TOOLS.summary, 4000)
     await verifyHead(where, session)
-    const done: Session = { ...session, status: 'done', summary: checkSummary(raw, discussed.plan, discussed.turns, pr.docs), updatedAt: Date.now() }
-    await write(where, session, done)
+    const done: Session = { ...reserved, status: 'done', summary: checkSummary(raw, discussed.plan, discussed.turns, pr.docs), updatedAt: Date.now() }
+    await write(where, reserved, done)
     return { session: view(done) }
   }),
 )
@@ -423,18 +443,20 @@ resolver.define(
 function repositoryScope(context: unknown) {
   const repo = field(field(field(context, 'extension'), 'repository'), 'uuid')
   const workspace = field(context, 'workspaceId')
-  if (!field(context,'accountId') || typeof workspace !== 'string' || typeof repo !== 'string') throw new Problem('access')
-  return { repo, workspace }
+  const accountId = field(context, 'accountId')
+  if (typeof accountId !== 'string' || !accountId || typeof workspace !== 'string' || typeof repo !== 'string') throw new Problem('access')
+  return { repo, workspace, accountId }
 }
 
 // One optional, stateless answer. Never load a PR or use a session key.
 // The browser cannot supply the prompt, the diff or a sharing destination.
 resolver.define('sample:reflect', safely(async ({ context, payload }) => {
-  const { repo, workspace } = repositoryScope(context)
+  const { repo, workspace, accountId } = repositoryScope(context)
   const answer = answerOf(payloadOf(payload))
   if (!answer) throw new Problem('unexpected')
   if (answer.length > sampleLimit) throw new Problem('too_long')
   await readable(bitbucketGet, workspace, repo)
+  await reserve('sample', accountId)
   const { pr, session } = sampleConversation(answer)
   const raw = await askTool(MODELS.summary, summaryMessages(session, pr, 'sample'), TOOLS.summary, 2000)
   const summary = checkSummary(raw, session.plan, session.turns, pr.docs)

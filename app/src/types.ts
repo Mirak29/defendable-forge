@@ -100,6 +100,10 @@ export type Session = {
   followUps: number
   turns: Turn[]
   summary: Summary | null
+  /** paid model calls made so far for this reflection, counted before each call */
+  calls?: number
+  /** model calls allowed while answering, set at the start from the plan length */
+  budget?: number
   /**
    * A move prepared at a pause, applied by commit if nothing was said since.
    * Preserve the exact submitted answer.
@@ -144,7 +148,7 @@ export type BadgePreview = { name: string; message: string }
  * Why a request failed, as the panel explains it.
  * "unexpected" covers everything the person cannot act on.
  */
-export type ProblemCode = 'access' | 'rate_limit' | 'unavailable' | 'unsupported' | 'too_long' | 'conflict' | 'outdated' | 'no_changes' | 'not_in_pr' | 'session_lost' | 'unexpected'
+export type ProblemCode = 'access' | 'limit' | 'rate_limit' | 'unavailable' | 'unsupported' | 'too_long' | 'conflict' | 'outdated' | 'no_changes' | 'not_in_pr' | 'session_lost' | 'unexpected'
 
 /** A failure the person can understand and act on. */
 export class Problem extends Error {
@@ -163,7 +167,6 @@ export type Reply = {
   resources?: import('./learning/actions').Resources
   progress?: import('./learning/progress').Progress
   insights?: import('./learning/aggregate').Insight[]
-  preview?: Pick<PlanQuestion, 'question' | 'file' | 'line'> & { prUrl: string | null }
   review?: { badge: BadgePreview | null }
   head?: string | null
   session?: SessionView | null

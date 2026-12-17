@@ -19,6 +19,9 @@ function client(accountId = 'author', drafts = new Map<string, string>(), uuid =
   })
 }
 
+// Everything kept in storage except the daily allowance counters, which hold only a number.
+const stored = () => [...db.keys()].filter(key => !key.startsWith('quota:'))
+
 async function send(panel: Interview, answer = 'It is not safe') {
   panel.type(answer)
   await panel.send()
@@ -57,7 +60,7 @@ test('typed interview to reviewer panel and back, including refresh, withdrawal,
   assert.equal(author.state.session?.outdated, true)
   assert.equal(author.state.session?.badge, null)
   await author.startOver()
-  assert.equal(db.size, 0)
+  assert.deepEqual(stored(), [])
 })
 
 async function opened() {
@@ -85,7 +88,7 @@ test('late model calls cannot resurrect an erased interview', async () => {
   finish.resolve()
   await late
   setBeforeMove(async () => {})
-  assert.equal(db.size, 0)
+  assert.deepEqual(stored(), [])
 })
 
 test('concurrent tabs never move an unsent draft onto another question', async () => {
@@ -178,23 +181,6 @@ test('an outdated interview cannot resume even when another tab is still open', 
   assert.equal(author.state.session?.asked, 1)
 })
 
-test('preview is author-only and reuses a plan without opening a session', async () => {
-  db.clear()
-  const author = client()
-  await author.preview()
-  assert.equal(author.state.preview?.question, 'Question 1?')
-  assert.equal(author.state.session, null)
-  const visitor = client('reviewer')
-  await visitor.preview()
-  assert.equal(visitor.state.preview, undefined)
-  const original = results.plan_questions
-  try {
-    results.plan_questions = {}
-    await author.start(true)
-    assert.equal(author.getState().session?.turns[0]?.text, 'Question 1?')
-  } finally { results.plan_questions = original }
-})
-
 test('finish early only summarizes answered topics', async () => {
   const panel = await opened()
   await send(panel)
@@ -275,17 +261,6 @@ test('help remains a private learning note even when the summary model labels it
     results.next_move = move
     results.write_summary = summary
   }
-})
-
-test('while the preview is pending the start button reuses the same analysis', async () => {
-  db.clear()
-  const panel = client()
-  await panel.load()
-  const pending = panel.preview()
-  assert.equal(panel.state.previewing, true)
-  await Promise.all([pending, panel.start(true)])
-  assert.equal(panel.state.previewing, false)
-  assert.equal(panel.state.session?.turns[0]?.text, 'Question 1?')
 })
 
 async function reflect() {

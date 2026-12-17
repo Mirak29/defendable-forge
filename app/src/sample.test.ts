@@ -23,7 +23,9 @@ test('readers can try the summary engine without any stored reflection, badge or
   db.set('session:reader:repo:7', 'untouched')
   const before = [...db]
   assert.deepEqual(await attempt('We might receive the same event twice.'), { sampleNote: 'private' })
-  assert.deepEqual([...db], before)
+  const [counters, rest] = [[...db].filter(([key]) => key.startsWith('quota:')), [...db].filter(([key]) => !key.startsWith('quota:'))]
+  assert.deepEqual(rest, before)
+  assert.ok(counters.every(([, value]) => value === 1))
   // Forge sometimes exhausted the original budget before completing the tool call.
   assert.ok(lastTokenLimit > 900 && lastTokenLimit <= 4000)
 })

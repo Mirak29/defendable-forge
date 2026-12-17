@@ -73,7 +73,7 @@ export const COPY: Copy = {
   loading: 'Loading',
   intro: 'See what you might have missed',
   duration: '~1 min per topic',
-  steps: ['AI reads the diff', 'Explore a question', 'Keep useful insights'],
+  steps: ['When you start, AI reads the diff', 'Explore a question', 'Keep useful insights'],
   followUp: 'Let’s go deeper',
   openDiff: 'Open in a new tab',
   retryMic: 'Retry voice',
@@ -132,6 +132,7 @@ export const COPY: Copy = {
   quote: (words) => `“${words}”`,
   statuses: { recheck: 'Worth exploring', not_discussed: 'Learning note', clear: 'What went well' },
   problems: {
+    limit: { title: 'Daily AI limit reached', body: 'New reflections can start again after midnight UTC. Your saved reflections and the sample PR stay available.' },
     access: { title: 'Access needed', body: 'Check your Bitbucket access to this repository and pull request.' },
     rate_limit: { title: 'Bitbucket is busy', body: 'Wait a minute and try again.' },
     unavailable: { title: 'Changes unavailable', body: 'Bitbucket could not return this change. Try again later.' },

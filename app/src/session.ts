@@ -6,6 +6,20 @@ import type { Move, PlanQuestion, Session, Turn } from './types'
 
 export const MAX_FOLLOW_UPS = 1
 
+/** Model calls a reflection may make per planned topic while the developer answers. */
+export const CALLS_PER_TOPIC = 3
+/** Summary attempts kept apart from the answering allowance, so a reflection can always finish. */
+export const SUMMARY_ATTEMPTS = 3
+const LEGACY_BUDGET = CALLS_PER_TOPIC * 8
+
+const callsOf = (session: Session) => session.calls ?? 0
+const budgetOf = (session: Session) => session.budget ?? LEGACY_BUDGET
+/** Whether a model may still judge an answer; past it, Continue moves on without one. */
+export const canThink = (session: Session) => callsOf(session) < budgetOf(session)
+export const canSummarize = (session: Session) => callsOf(session) < budgetOf(session) + SUMMARY_ATTEMPTS
+/** The session with one more model call counted; store it before making the call. */
+export const counted = (session: Session): Session => ({ ...session, calls: callsOf(session) + 1 })
+
 const LINES = {
   opening: "Only you see your answers. Let’s explore your pull request.",
   closing: "Thanks for walking me through it. I'm writing your summary now.",
@@ -47,6 +61,8 @@ export function newSession({ id, accountId, repoUuid, prId, plan, vocabulary = [
     followUps: 0,
     turns: [say(plan[0].question, plan[0].id, now, LINES.opening)],
     summary: null,
+    calls: 0,
+    budget: CALLS_PER_TOPIC * plan.length,
     createdAt: now,
     updatedAt: now,
   }

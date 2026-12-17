@@ -8,7 +8,7 @@ import { question, waits, sampleLimit, exampleBadge } from '../src/sample'
 import type { Reply } from '../src/types'
 import './sample.css'
 
-type Feedback = { pending?: boolean; note?: string; failed?: boolean }
+type Feedback = { pending?: boolean; note?: string; failed?: boolean; limited?: boolean }
 const total = waits.reduce((sum, seconds) => sum + seconds, 0)
 
 function Trace() {
@@ -80,6 +80,7 @@ function Discovery({ feedback, team, back, retry }: {
         <span>AI feedback is unavailable. The example still works.</span>
         <Button onClick={retry}>Retry AI feedback</Button>
       </div>}
+      {feedback.limited && 'Today’s AI feedback limit is reached. The example still works.'}
       {feedback.note && <div className="def-question"><strong>Your private AI feedback</strong><p>{feedback.note}</p></div>}
     </div>
     <p><strong>Try next</strong> · Queue shipping once per event ID, acknowledge promptly, then test two simultaneous deliveries.</p>
@@ -101,7 +102,7 @@ export function Sample({ close, team, active }: { close: () => void; team: () =>
     setFeedback({ pending: !!text })
     if (!text) return
     void (invoke('sample:reflect', {text}) as Promise<Reply>)
-      .then(({sampleNote}) => setFeedback({ note: sampleNote, failed: !sampleNote }))
+      .then(({sampleNote, problem}) => setFeedback(problem === 'limit' ? { limited: true } : { note: sampleNote, failed: !sampleNote }))
       .catch(() => setFeedback({failed:true}))
   }
   return <section className="def-sample">
