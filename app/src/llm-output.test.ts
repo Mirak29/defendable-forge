@@ -132,3 +132,12 @@ test('a question id the model repeats is replaced by the topic it stands for', (
   assert.equal(summary.overall, 'Your answer to “Abort after three seconds” matched the code.')
   assert.equal(summary.items[0]?.note, 'As in “Abort after three seconds”, check q12 too.')
 })
+
+test('code, paths and identifiers that look like question ids stay intact', () => {
+  const plan = [{ id: 'q1', topic: 'Retries', file: 'client.ts', line: 12, question: 'Why?' }]
+  const note = (text: string) => checkSummary({ items: [{ questionId: 'q1', status: 'clear', note: text }] }, plan).items[0]?.note
+  assert.equal(note('Check q1, Q1, and the field order.q1 in the query.'), 'Check “Retries”, Q1, and the field order.q1 in the query.')
+  assert.equal(note('See src/q1.ts and `select q1 from t`.'), 'See src/q1.ts and `select q1 from t`.')
+  assert.equal(note('The field q1_id and q1-old stay.'), 'The field q1_id and q1-old stay.')
+  assert.equal(note('That is what you said in q1.'), 'That is what you said in “Retries”.')
+})

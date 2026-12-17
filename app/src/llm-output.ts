@@ -82,10 +82,15 @@ function summaryStatus(value: unknown): Status {
   return STATUSES.find(s => s === value) ?? 'not_discussed'
 }
 
-// The transcript labels turns with ids such as q1; the developer only knows topics.
+// The transcript labels turns with ids such as q1; the developer only knows
+// topics. Only a standalone id in prose is replaced: never inside a code
+// span, and never as part of a path or an identifier (order.q1, q1_id, q1.ts).
+const STANDALONE_ID = /(?<![\w.`/-])[a-z]\d+(?![\w`/-]|\.\w)/g
+
 function topicsFor(plan: PlanQuestion[]) {
   const topics = new Map(plan.map(q => [q.id, q.topic]))
-  return (value: string) => value.replace(/\b[a-z]\d+\b/g, id => (topics.has(id) ? `“${topics.get(id)}”` : id))
+  const named = (prose: string) => prose.replace(STANDALONE_ID, id => (topics.has(id) ? `“${topics.get(id)}”` : id))
+  return (value: string) => value.split(/(`[^`\n]*`)/).map((part, i) => (i % 2 ? part : named(part))).join('')
 }
 
 /** One item per planned question, with a known status and its place in the code. */
