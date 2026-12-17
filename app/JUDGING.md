@@ -8,7 +8,7 @@ Defendable asks a developer about their changes before review. The developer get
 2. Review the requested repository and pull request read permissions and app storage. Confirm installation. Open any repository you can read in that workspace. Refresh the repository page if it was already open.
 3. In the repository sidebar, open **Apps → Defendable**. Expand the sidebar if collapsed. Allow access if prompted.
 
-No API key, microphone, Jira or Confluence configuration is required.
+No API key, microphone, Jira or Confluence configuration is required. Each account can start 5 reflections and get 10 sample AI answers per UTC day, within 50 and 100 per installation. A reflection already started always finishes.
 
 ## First minute
 

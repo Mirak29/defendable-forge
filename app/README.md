@@ -25,7 +25,7 @@ Defendable adds no merge check. Reviewers read the shared badge in the panel, wh
 
 Use a Bitbucket team workspace and a repository. A PR is only needed to explore a real change. A workspace admin installs the app. External testers need a [Forge distribution link](https://developer.atlassian.com/platform/forge/distribute-your-apps/) for a distributed version. This repository does not contain a public install link. Development access alone does not test distribution.
 
-For contributors, use Node 24, npm, a signed-in Forge CLI and an app with Forge LLM access and billing configured. Opening the author panel can invoke a paid model to preview a question. A plan is cached for up to an hour for that author, PR and source commit. Starting a session reuses the plan. Run from this directory.
+For contributors, use Node 24, npm, a signed-in Forge CLI and an app with Forge LLM access and billing configured. Opening the panel calls no model. Starting a reflection plans its questions with Forge AI; the plan is cached for an hour for that author, PR and source commit, so a retried start does not pay twice. Run from this directory.
 
 ```sh
 npm ci --ignore-scripts
@@ -46,6 +46,10 @@ forge install --non-interactive --site https://bitbucket.org/WORKSPACE --product
 ```
 
 The manifest requests pull request read access, repository read access and Forge app storage. Bitbucket reads run as the signed-in user. Forge KVS stores the session and context per account, repository and PR. Unfinished reflections and PR context expire 30 days after starting. Completing a reflection discards the stored diff and repository context. A summary and its badge expire 90 days after the last saved change. Viewing them does not extend that period. Feedback stays in the private summary. Contributing to repository trends is optional and separate from badge sharing. Confluence and Jira are optional destinations. See [pilot setup](ADMIN.md) for configuration, limits and verification. When browser storage is available, an unsent draft is scoped to the tab, session and turn. Sending or resetting clears that draft in the active tab.
+
+## AI usage limits
+
+Forge AI calls are bounded so a workspace cannot run up an unexpected bill. Each account can start 5 reflections and get 10 sample AI answers per UTC day, within 50 and 100 per installation. A reflection already started always finishes. While answering, a reflection may use 3 model calls per planned topic; past that, a pause is not judged and **Continue** moves on without AI feedback, and the summary still reads the answer. The summary keeps 3 attempts of its own. When a daily limit is reached, the panel says so; saved reflections and the sample walkthrough stay available. The counters hold only a number per account and per day, and expire after 2 days. These are provisional pilot limits in [src/quota.ts](src/quota.ts) and [src/session.ts](src/session.ts).
 
 ## Verification
 
