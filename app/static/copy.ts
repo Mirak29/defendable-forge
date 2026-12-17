@@ -51,6 +51,7 @@ export type Copy = {
   resume: string
   repeat: string
   startOver: string
+  moreOptions: string
   cancel: string
   tryAgain: string
   confirmConversation: string
@@ -112,6 +113,7 @@ export const COPY: Copy = {
   resume: 'Resume',
   repeat: 'Repeat',
   startOver: 'Start a new reflection',
+  moreOptions: 'More options',
   cancel: 'Cancel',
   tryAgain: 'Try again',
   confirmConversation: 'Start a new reflection? Your answers so far will be deleted.',

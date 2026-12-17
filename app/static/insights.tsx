@@ -183,7 +183,7 @@ function Welcome({ path, open }: {path?: string; open: Explore}) {
     <section className="def-team-intro">
       <h2>Team insights</h2>
       <p>Turn recurring questions into workshops and guides. Topics appear after {minimumPeople} people contribute at least {minimumDiscussions} discussions on the same topic.</p>
-      <Button appearance="subtle" onClick={() => open('example')}>See a team example</Button>
+      <Button onClick={() => open('example')}>See a team example</Button>
     </section>
   </Stack>
 }

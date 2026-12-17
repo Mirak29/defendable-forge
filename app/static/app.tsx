@@ -83,10 +83,11 @@ export function App() {
 
 // Keep active answers, voice controls and destructive confirmations in view.
 function SampleEntry({ state, confirming, start }: { state: InterviewState; confirming: boolean; start: () => void }) {
-  if (confirming || state.busy || (state.session && !state.session.summary)) return null
+  // Readers and authors who have not started get the sample; an author's own reflection stays in focus.
+  if (confirming || state.busy || state.session) return null
   return <div className="def-row def-try">
     {state.review && <span>Only the author can explore this change. Try a private example instead.</span>}
-    <Button appearance={state.review ? 'primary' : 'subtle'} onClick={start}>Try a sample PR</Button>
+    <Button appearance={state.review ? 'primary' : 'default'} onClick={start}>Try a sample PR</Button>
   </div>
 }
 

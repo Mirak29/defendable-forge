@@ -87,7 +87,7 @@ function Discovery({ feedback, team, back, retry }: {
     <ReviewerPreview />
     <Inline shouldWrap space="space.100" rowSpace="space.100">
       <Button appearance="primary" onClick={team}>See how the team learns</Button>
-      {!feedback.pending && <Button appearance="subtle" onClick={back}>Back to question</Button>}
+      {!feedback.pending && <Button onClick={back}>Back to question</Button>}
     </Inline>
   </Stack>
 }
@@ -109,7 +109,7 @@ export function Sample({ close, team, active }: { close: () => void; team: () =>
     <Stack space="space.150">
       <div className="def-row">
         <h2 ref={heading} tabIndex={-1}>{shown ? 'Sample PR · Your discovery' : 'Sample PR · Payment webhook'}</h2>
-        <Button appearance="subtle" onClick={close}>Exit sample</Button>
+        <Button onClick={close}>Exit sample</Button>
       </div>
       {feedback
         ? <Discovery feedback={feedback} team={team} back={() => setFeedback(undefined)} retry={() => reveal(answer.trim())} />

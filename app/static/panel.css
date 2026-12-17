@@ -93,3 +93,6 @@
   border-radius: var(--ds-radius-small);
   padding: var(--ds-space-075);
 }
+/* A secondary disclosure: quieter than the section titles, still a visible control. */
+.def-panel .def-more > summary { font: var(--ds-font-body); color: var(--ds-text-subtle); width: fit-content; }
+.def-panel .def-more-body { padding-inline: var(--ds-space-050); }

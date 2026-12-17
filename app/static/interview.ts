@@ -138,12 +138,30 @@ export class Interview {
     this.set({ draft: this.draft(), voice: this.resting() })
   }
 
-  private reviewRun = 0
+  private reviewing?: Promise<void>
+  private reviewAgain = false
 
-  async refreshReview() {
-    const run = ++this.reviewRun
+  /**
+   * One reviewer request at a time. A refresh asked for meanwhile (the timer
+   * and a visible tab can coincide) runs once more right after, so the
+   * latest sharing choice always wins.
+   */
+  refreshReview(): Promise<void> {
+    if (this.reviewing) {
+      this.reviewAgain = true
+      return this.reviewing
+    }
+    this.reviewing = (async () => {
+      do {
+        this.reviewAgain = false
+        await this.fetchReview()
+      } while (this.reviewAgain)
+    })().finally(() => (this.reviewing = undefined))
+    return this.reviewing
+  }
+
+  private async fetchReview() {
     const result = await this.deps.ask('session:get')
-    if (run !== this.reviewRun) return
     this.set({ review: result.review ?? { badge: null }, failure: null })
     if (!result.review) this.fail(result.problem ?? 'unexpected', () => void this.refreshReview())
   }

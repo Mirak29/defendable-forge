@@ -269,17 +269,26 @@ test('a late speech event cannot overwrite keyboard input', async () => {
   interview.dispose()
 })
 
-test('the most recent reviewer refresh wins when an older request finishes late', async () => {
+test('reviewer refreshes never overlap, and one asked for meanwhile runs after, so the latest state wins', async () => {
   const w = world({})
   const panel = new Interview(w.deps)
-  let finish!: (reply: Reply) => void
-  w.deps.ask = () => new Promise(resolve => { finish = resolve })
-  const late = panel.refreshReview()
-  w.deps.ask = async () => ({review: {badge:null}})
-  await panel.refreshReview()
-  finish({review:{badge:{name:'old',message:'withdrawn'}}})
-  await late
-  assert.equal(panel.state.review?.badge,null)
+  const pending: ((reply: Reply) => void)[] = []
+  let open = 0
+  let most = 0
+  w.deps.ask = () => {
+    most = Math.max(most, ++open)
+    return new Promise(resolve => pending.push(reply => { open--; resolve(reply) }))
+  }
+  const calls = [panel.refreshReview(), panel.refreshReview(), panel.refreshReview()]
+  assert.equal(pending.length, 1)
+  pending[0]!({ review: { badge: { name: 'old', message: 'withdrawn' } } })
+  await settle()
+  assert.equal(pending.length, 2)
+  pending[1]!({ review: { badge: null } })
+  await Promise.all(calls)
+  assert.equal(pending.length, 2)
+  assert.equal(most, 1)
+  assert.equal(panel.state.review?.badge, null)
 })
 
 test('speech service failure does not start another automatic listen on the next question', async () => {

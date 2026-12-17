@@ -235,7 +235,12 @@ export const Conversation = (props: ConversationProps) => (
     {props.confirming ? (
       <ConfirmStartOver t={props.t} message={props.t.confirmConversation} onConfirm={props.onConfirm} onCancel={props.onCancel} />
     ) : (
-      <AnswerActions {...props} />
+      <>
+        <AnswerActions {...props} />
+        <MoreOptions t={props.t}>
+          <Button onClick={props.onStartOver} isDisabled={props.thinking}>{props.t.startOver}</Button>
+        </MoreOptions>
+      </>
     )}
   </Stack>
 )
@@ -245,8 +250,8 @@ function TopicHelp({ t, hint, onHint, onPause, onSkip, draft, thinking }: Conver
   return (
     <Stack space="space.075">
       <Inline space="space.100">
-        {hint && !open && <Button appearance="subtle" isDisabled={thinking} onClick={() => { (onHint ?? onPause)(); setOpen(true) }}>{t.hint}</Button>}
-        {onSkip && !draft.trim() && <Button appearance="subtle" isDisabled={thinking} onClick={onSkip}>{t.skip}</Button>}
+        {hint && !open && <Button isDisabled={thinking} onClick={() => { (onHint ?? onPause)(); setOpen(true) }}>{t.hint}</Button>}
+        {onSkip && !draft.trim() && <Button isDisabled={thinking} onClick={onSkip}>{t.skip}</Button>}
       </Inline>
       {open && <div role="status"><Text color="color.text.subtle">{hint}</Text></div>}
     </Stack>
@@ -317,7 +322,7 @@ function canResume({ canListen, blocked, draft }: ConversationProps, paused: boo
 }
 
 function AnswerActions(props: ConversationProps) {
-  const { t, voice, thinking, draft, canListen, onSend, onRepeat, onStartOver } = props
+  const { t, voice, thinking, draft, canListen, onSend, onRepeat } = props
   const paused = voice === 'paused' || voice === 'idle'
   // Offer Resume only when the microphone is usable and the draft is empty.
   const resumeFirst = canResume(props, paused)
@@ -331,12 +336,17 @@ function AnswerActions(props: ConversationProps) {
         <VoiceToggle props={props} paused={paused} primary={resumeFirst} />
         <Button onClick={onRepeat} isDisabled={thinking}>{t.repeat}</Button>
       </>}
-      <Button onClick={onStartOver} isDisabled={thinking}>
-        {t.startOver}
-      </Button>
     </div>
   )
 }
+
+/** Deleting a reflection stays one click further away than the next step. */
+export const MoreOptions = ({ t, children }: { t: Copy; children: ReactNode }) => (
+  <details className="def-more">
+    <summary>{t.moreOptions}</summary>
+    <div className="def-more-body">{children}</div>
+  </details>
+)
 
 /** While the summary is being written (the closing words are only spoken). */
 export const Writing = ({ t }: { t: Copy }) => <Waiting text={t.writing} hint={t.waitHint} />
@@ -372,7 +382,7 @@ function SummaryPoint({ t, item, prUrl, onOpen, onFeedback, saving }: PointProps
         </Inline>
         <CodeLink location={item} prUrl={prUrl} onOpen={onOpen} />
         {!item.disputed && <PointNotes t={t} item={item} />}
-        {onFeedback && <Inline><Button appearance="subtle" spacing="compact" isDisabled={saving}
+        {onFeedback && <Inline><Button spacing="compact" isDisabled={saving}
           onClick={() => onFeedback({ questionId: item.questionId, disputed: !item.disputed })}>
           {item.disputed ? 'Undo dismissal' : 'Not accurate'}
         </Button></Inline>}
@@ -501,7 +511,7 @@ function SummaryDetails({ props, groups }: { props: SummaryProps; groups: Return
       {confirming ? (
         <ConfirmStartOver t={t} message={t.confirmSummary} onConfirm={onConfirm} onCancel={onCancel} />
       ) : (
-        <Inline><Button appearance="subtle" isDisabled={props.saving || share?.busy} onClick={onStartOver}>{t.startOver}</Button></Inline>
+        <MoreOptions t={t}><Button isDisabled={props.saving || share?.busy} onClick={onStartOver}>{t.startOver}</Button></MoreOptions>
       )}
     </Stack>
   )

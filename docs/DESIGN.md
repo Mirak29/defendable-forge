@@ -50,7 +50,8 @@ Studied, then applied on 2026-12-09. Sources: atlassian.design (foundations, con
 | Voice state | `Lozenge` right of the progress | Speaking `new` · Listening `inprogress` · Paused `default` · Thinking: `Spinner xsmall` + text. The voice mark animates during speech and listening unless reduced motion is requested. It indicates state, not volume. |
 | Question | `Text` | the reaction or the welcome in `color.text.subtle`, then the question in `large` |
 | Answer | `Label` + `TextArea` + `HelperMessage` | `resize="smart"`, 3 lines, 240 px at most; the help says what the panel does and what the person can do; with the microphone refused, it asks to type |
-| Actions | Wrapping group | Send, Pause or Resume, Repeat, Start over. A blocked microphone leaves Send primary and Retry voice secondary. |
+| Actions | Wrapping group | Send, Pause or Resume, Repeat; **a single primary button**. A blocked microphone leaves Send primary and Retry voice secondary. No `subtle` buttons: without a hover they read as plain text. |
+| More options | native `details` | Holds Start a new reflection, under the actions in the conversation and at the end of the summary, so deleting is never next to Continue. |
 | Confirmation | `Text` + inline `ButtonGroup` | "Start over? Your answers so far will be deleted." [Start over `danger`] [Cancel, focused] |
 | Microphone problem | `SectionMessage` `warning` | one message per cause (blocked, missing, network, language, other), each says what to do |
 | Server problem | `SectionMessage` | `error` for the unexpected, `warning` otherwise; Try again action, or Start over if the conversation expired |
