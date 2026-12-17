@@ -60,6 +60,8 @@ export type Copy = {
   writing: string
   summaryTitle: string
   summaryNote: string
+  unassessedNote: string
+  yourAnswer: string
   points: string
   share: { title: string; offer: string; shared: string; private: string; refresh: string; button: string; stop: string }
   quote: (words: string) => string
@@ -123,6 +125,8 @@ export const COPY: Copy = {
   writing: 'Writing your summary…',
   summaryTitle: 'Your discoveries',
   summaryNote: `Check AI notes against the code. This reflection and its badge expire ${summaryDays} days after your last change.`,
+  unassessedNote: `This reflection expires ${summaryDays} days after your last change.`,
+  yourAnswer: 'Your answer',
   points: 'Points of your summary',
   share: {
     title: 'Share with reviewers',

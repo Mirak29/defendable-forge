@@ -137,7 +137,7 @@ export function unassessedSummary(session: Session): Summary {
   return {
     unassessed: true,
     overall: 'AI could not review your answers this time. Here is what you said on each topic, for you to look back on.',
-    items: plan.map(q => ({ questionId: q.id, topic: q.topic, file: q.file, line: q.line, status: 'recheck', note: 'Not reviewed by AI.', quote: said(q.id) })),
+    items: plan.map(q => ({ questionId: q.id, topic: q.topic, file: q.file, line: q.line, status: 'recheck', note: '', quote: said(q.id) })),
   }
 }
 

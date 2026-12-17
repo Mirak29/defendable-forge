@@ -15,6 +15,14 @@ const ctx = await esbuild.context({
   outdir: 'dev/out',
   write: false, // served from memory, nothing lands in the repository
   logLevel: 'warning',
+  // Outside Bitbucket the real bridge throws on load; links only need router.open.
+  plugins: [{
+    name: 'bridge',
+    setup(b) {
+      b.onResolve({ filter: /^@forge\/bridge$/ }, () => ({ path: 'bridge', namespace: 'stub' }))
+      b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: 'export const router = { open: async () => {}, navigate: async () => {} }' }))
+    },
+  }],
 })
 const { port } = await ctx.serve({ servedir: app, port: 5199 })
 console.log(`gallery on http://localhost:${port}/dev/gallery.html`)

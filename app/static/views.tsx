@@ -354,7 +354,7 @@ export const Writing = ({ t }: { t: Copy }) => <Waiting text={t.writing} hint={t
 const STATUS_LOZENGE: Record<Status, 'moved' | 'default' | 'success'> = { recheck: 'moved', not_discussed: 'default', clear: 'success' }
 
 type FeedbackProps = { onFeedback?: (update: Feedback) => void; saving?: boolean }
-type PointProps = FeedbackProps & { t: Copy; item: SummaryItem; prUrl: string | null; onOpen: (url: string) => void }
+type PointProps = FeedbackProps & { t: Copy; item: SummaryItem; prUrl: string | null; onOpen: (url: string) => void; unassessed?: boolean }
 
 // Render inline code as text nodes only, never as HTML supplied by the model.
 function formatCode(text: string) {
@@ -372,12 +372,18 @@ function PointNotes({ t, item }: Pick<PointProps, 't' | 'item'>) {
   </>
 }
 
-function SummaryPoint({ t, item, prUrl, onOpen, onFeedback, saving }: PointProps) {
+// Without AI there is no assessment to label or dismiss: only the author's words.
+function PointLabel({ t, item, unassessed }: Pick<PointProps, 't' | 'item' | 'unassessed'>) {
+  if (unassessed) return <Lozenge>{t.yourAnswer}</Lozenge>
+  return item.disputed ? <Lozenge>Dismissed</Lozenge> : <Lozenge appearance={STATUS_LOZENGE[item.status]}>{t.statuses[item.status]}</Lozenge>
+}
+
+function SummaryPoint({ t, item, prUrl, onOpen, onFeedback, saving, unassessed }: PointProps) {
   return (
     <Box as="li" xcss={pointStyles}>
       <Stack space="space.100">
         <Inline space="space.100" alignBlock="center" shouldWrap>
-          {item.disputed ? <Lozenge>Dismissed</Lozenge> : <Lozenge appearance={STATUS_LOZENGE[item.status]}>{t.statuses[item.status]}</Lozenge>}
+          <PointLabel t={t} item={item} unassessed={unassessed} />
           <Text weight="medium">{item.topic}</Text>
         </Inline>
         <CodeLink location={item} prUrl={prUrl} onOpen={onOpen} />
@@ -450,13 +456,14 @@ type SummaryProps = FeedbackProps & ContributionProps & {
   onCancel: () => void
 }
 
-type Points = FeedbackProps & Pick<SummaryProps, 'share' | 't' | 'prUrl' | 'onOpen'> & { items: SummaryItem[] }
+type Points = FeedbackProps & Pick<SummaryProps, 'share' | 't' | 'prUrl' | 'onOpen' | 'summary'> & { items: SummaryItem[] }
 
-function PointList({ t, items, prUrl, onOpen, share, onFeedback, saving }: Points) {
+function PointList({ t, items, prUrl, onOpen, share, onFeedback, saving, summary }: Points) {
   if (!items.length) return null
+  const unassessed = summary.unassessed === true
   return (
     <Stack as="ul" space="space.100" xcss={listStyles} aria-label={t.points}>
-      {items.map(item => <SummaryPoint saving={saving} onFeedback={share?.shared ? undefined : onFeedback} key={item.questionId} t={t} item={item} prUrl={prUrl} onOpen={onOpen} />)}
+      {items.map(item => <SummaryPoint saving={saving} onFeedback={share?.shared || unassessed ? undefined : onFeedback} key={item.questionId} t={t} item={item} prUrl={prUrl} onOpen={onOpen} unassessed={unassessed} />)}
     </Stack>
   )
 }
@@ -475,7 +482,7 @@ function SummaryHeader({ t, summary, heading }: Pick<SummaryProps, 't' | 'summar
         </div>
       </div>
       {summary.overall && (summary.unassessed || !summary.items.some(i => i.disputed || i.status === 'not_discussed')) && <Text as="p">{formatCode(summary.overall)}</Text>}
-      {summary.items.length > 0 && <Text size="small" color="color.text.subtle">{t.summaryNote}</Text>}
+      {summary.items.length > 0 && <Text size="small" color="color.text.subtle">{summary.unassessed ? t.unassessedNote : t.summaryNote}</Text>}
     </Stack>
   )
 }
