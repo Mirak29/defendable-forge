@@ -214,21 +214,30 @@ resolver.define(
       const pr = session.status === 'done' ? undefined : await kvs.get<PrContext>(contextKey(where))
       await write(where, session, session, pr)
     }
-    const own = view(session)
-    if (own && (!panel.head || session?.headCommit !== panel.head)) {
-      own.outdated = true
-      own.badge = null
-      own.prUrl = null
-      delete own.location
-    }
-    return { session: own }
+    return { session: ownView(session, panel.head) }
   }),
 )
 
-// Access and a usable diff are checked before anything is charged.
-async function readableChange(where: Where) {
+// The author's own reflection, hiding what belongs to an earlier commit.
+function ownView(session: Session | undefined, head: string | null | undefined) {
+  const own = view(session)
+  if (own && (!head || session?.headCommit !== head)) {
+    own.outdated = true
+    own.badge = null
+    own.prUrl = null
+    delete own.location
+  }
+  return own
+}
+
+async function authorHead(where: Where) {
   const { author, head } = await identity(where, bitbucketGet)
   if (author !== where.accountId) throw new Problem('not_in_pr')
+  return head
+}
+
+// A usable diff is checked before anything is charged.
+async function readableChange(where: Where, head: string | null) {
   const pr = await gatherContext(bitbucketGet, where)
   if (!head || pr.headCommit !== head) throw new Problem('outdated')
   if (!pr.diff.trim()) throw new Problem('no_changes')
@@ -254,26 +263,57 @@ resolver.define(
   'session:start',
   safely(async ({ context, payload }) => {
     const where = whereFrom(context)
-    const change = await readableChange(where)
-    await reserve('start', where.accountId)
-    const plan = await planFor(where, change)
-    const { pr } = change
-    const created = newSession({
-      id: randomUUID(),
-      accountId: where.accountId,
-      repoUuid: where.repoUuid,
-      prId: where.prId,
-      plan,
-      vocabulary: vocabularyOf(pr.diff, pr.title),
-      headCommit: pr.headCommit,
-      now: Date.now(),
-    })
-    const conditions = { series: '1/' + Object.values(MODELS).join('/'), size: questionCount(pr.diff) <= 3 ? 'short' as const : 'long' as const }
-    const session: Session = { ...created, conditions, prUrl: pr.url, partial: pr.partial === true, typed: payloadOf(payload)?.typed === true }
-    await write(where, null, session, pr)
-    return { session: view(session) }
+    const head = await authorHead(where)
+    const existing = await loadSession(where)
+    if (existing) return { session: ownView(existing, head) }
+    const release = await claim('starting:' + sessionKey(where))
+    if (!release) return { working: true }
+    try {
+      return await started(where, head, payload)
+    } finally {
+      await release()
+    }
   }),
 )
+
+// One start at a time per pull request. The claim expires on its own if an
+// invocation dies, and is released only by its owner.
+async function claim(key: string) {
+  const owner = randomUUID()
+  try {
+    await kvs.set(key, owner, { keyPolicy: 'FAIL_IF_EXISTS', ttl: { value: 60, unit: 'SECONDS' } })
+  } catch {
+    return null
+  }
+  return async () => {
+    if ((await kvs.get(key)) === owner) await kvs.delete(key)
+  }
+}
+
+// A retry, a stale tab or a lost response gets the reflection that exists,
+// free. A failed plan call still uses its slot, so retries stay bounded.
+async function started(where: Where, head: string | null, payload: unknown): Promise<Reply> {
+  const existing = await loadSession(where)
+  if (existing) return { session: ownView(existing, head) }
+  const change = await readableChange(where, head)
+  await reserve('start', where.accountId)
+  const plan = await planFor(where, change)
+  const { pr } = change
+  const created = newSession({
+    id: randomUUID(),
+    accountId: where.accountId,
+    repoUuid: where.repoUuid,
+    prId: where.prId,
+    plan,
+    vocabulary: vocabularyOf(pr.diff, pr.title),
+    headCommit: pr.headCommit,
+    now: Date.now(),
+  })
+  const conditions = { series: '1/' + Object.values(MODELS).join('/'), size: questionCount(pr.diff) <= 3 ? 'short' as const : 'long' as const }
+  const session: Session = { ...created, conditions, prUrl: pr.url, partial: pr.partial === true, typed: payloadOf(payload)?.typed === true }
+  await write(where, null, session, pr)
+  return { session: view(session) }
+}
 
 // Past the reflection's allowance a pause is never judged, and Continue
 // moves on without a model call. The summary still reads the answer.

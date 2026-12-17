@@ -180,6 +180,7 @@ export class Interview {
       !typed && deps.canListen ? microphone(deps) : null,
     ])
     if (result.problem) return this.fail(result.problem, () => void this.start(typed))
+    if (result.working) return this.readAgain()
     this.spokenTurns = 0
     this.summaryAsked = null
     this.set({ busy: '', mic, blocked: mic !== null })

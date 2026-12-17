@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Interview } from '../static/interview'
-import { handlers, db, modelCalls, beforeModel } from '../dev/fixture'
+import { handlers, db, modelCalls, beforeModel, setHead } from '../dev/fixture'
+import { DAILY } from './quota'
 import type { Session } from './types'
 
 const key = (id = 7) => `session:author:repo:${id}`
@@ -155,4 +156,71 @@ test('a reset while the summary is written is never undone by the late result', 
   held.release()
   await tick(); await tick()
   assert.equal(db.get(key()), undefined)
+})
+
+/** Daily start counters: [installation, this account]. */
+const starts = () => {
+  const keys = [...db.keys()].filter(k => k.startsWith('quota:') && k.includes(':start'))
+  const value = (account: boolean) => Number(db.get(keys.find(k => k.endsWith(':author') === account) ?? '') ?? 0)
+  return [value(false), value(true)]
+}
+
+test('starting again while a reflection exists returns it without charging or planning', async () => {
+  fresh()
+  const a = client()
+  const b = client()
+  await b.load()
+  await a.start(true)
+  assert.deepEqual(starts(), [1, 1])
+  modelCalls.length = 0
+  await b.start(true)
+  assert.equal(b.state.failure, null)
+  assert.equal(b.state.session?.id, a.state.session?.id)
+  await a.start(true)
+  assert.equal(a.state.session?.id, b.state.session?.id)
+  assert.deepEqual(modelCalls, [])
+  assert.deepEqual(starts(), [1, 1])
+})
+
+test('a reflection returned for a pushed change keeps its outdated state', async () => {
+  fresh()
+  const a = client()
+  await a.start(true)
+  setHead('fedcba98')
+  try {
+    const again = await handlers.get('session:start')!({ context: context(), payload: { typed: true } })
+    assert.equal(again.session?.outdated, true)
+    assert.equal(again.session?.location, undefined)
+    assert.deepEqual(starts(), [1, 1])
+  } finally {
+    setHead('abcdef01')
+  }
+})
+
+test('two first starts at once plan once, charge once, and both tabs get the reflection', async () => {
+  fresh()
+  const held = hold('plan_questions')
+  const a = client()
+  const starting = a.start(true)
+  await held.entered
+  const b = client()
+  assert.deepEqual(await handlers.get('session:start')!({ context: context(), payload: { typed: true } }), { working: true })
+  held.release()
+  await starting
+  await b.load()
+  assert.equal(b.state.session?.id, a.state.session?.id)
+  assert.deepEqual(modelCalls, ['plan_questions'])
+  assert.deepEqual(starts(), [1, 1])
+})
+
+test('duplicate start requests never use up a legitimate reflection', async () => {
+  fresh()
+  for (let id = 1; id <= DAILY.start.account; id++) {
+    const panel = client(id)
+    await panel.start(true)
+    await panel.start(true)
+    await client(id).start(true)
+    assert.equal(panel.state.failure, null, 'reflection ' + id)
+  }
+  assert.deepEqual(starts(), [DAILY.start.account, DAILY.start.account])
 })
