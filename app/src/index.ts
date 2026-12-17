@@ -480,4 +480,3 @@ resolver.define('team:get', safely(async ({ context }) => {
 }))
 
 export const handler = resolver.getDefinitions()
-
