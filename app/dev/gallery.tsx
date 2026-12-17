@@ -60,9 +60,9 @@ const summary: Summary = {
   ],
 }
 
-const pageStyles = xcss({ backgroundColor: 'elevation.surface', padding: 'space.400', minHeight: '100vh' })
-const sectionStyles = xcss({ width: '745px', paddingInlineStart: 'space.300', position: 'relative' })
-const frameStyles = xcss({ width: '721px', marginBlockStart: 'space.100', outline: '1px dashed', outlineColor: 'color.border', outlineOffset: '0' })
+const pageStyles = xcss({ backgroundColor: 'elevation.surface', padding: 'space.150', minHeight: '100vh' })
+const sectionStyles = xcss({ maxWidth: '745px', width: '100%', paddingInlineStart: 'space.300', position: 'relative' })
+const frameStyles = xcss({ width: '100%', marginBlockStart: 'space.100', outline: '1px dashed', outlineColor: 'color.border', outlineOffset: 'space.0' })
 const gutterStyles = xcss({ position: 'absolute', insetInlineStart: 'space.0', insetBlockStart: 'space.050' })
 const captionStyles = xcss({ marginBlockEnd: 'space.100' })
 
@@ -92,7 +92,10 @@ function Section({ title, caption, children }: { title: string; caption?: string
 
 const conversation = {
   t,
-  progress: t.progress(1, 4),
+  asked: 1, total: 4,
+  prUrl: 'https://bitbucket.org/ws/repo/pull-requests/1',
+  location: { file: 'src/payments/webhook.ts', line: 20 },
+  onOpen: noop,
   lead: SAMPLE.opening,
   question: SAMPLE.q1,
   draft: '',
@@ -119,18 +122,19 @@ const states: [string, ReactNode][] = [
   ['Speaking the first question', <Conversation {...conversation} voice="speaking" help={t.help.speaking} />],
   [
     'Listening, live transcript',
-    <Conversation {...conversation} lead={SAMPLE.reaction} question={SAMPLE.q2} progress={t.progress(2, 4)} voice="listening" draft={SAMPLE.draft} help={t.help.listening} />,
+    <Conversation {...conversation} lead={SAMPLE.reaction} question={SAMPLE.q2} asked={2} voice="listening" draft={SAMPLE.draft} help={t.help.listening} />,
   ],
   [
     'Thinking',
-    <Conversation {...conversation} lead={SAMPLE.reaction} question={SAMPLE.q2} progress={t.progress(2, 4)} voice="paused" thinking draft={SAMPLE.draft} help={t.help.thinking} />,
+    <Conversation {...conversation} lead={SAMPLE.reaction} question={SAMPLE.q2} asked={2} voice="paused" thinking draft={SAMPLE.draft} help={t.help.thinking} />,
   ],
   [
     'Paused, microphone blocked',
     <Conversation
       {...conversation}
       voice="paused"
-      help={t.help.paused}
+      blocked
+      help={t.help.noVoice('Ctrl+Enter')}
       notice={<Notice appearance="warning" message={micProblemOf('not-allowed', t.mic)} />}
     />,
   ],

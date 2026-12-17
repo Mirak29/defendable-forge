@@ -1,10 +1,11 @@
 // What comes back from the model is checked here, once, before the session
 // trusts it: tool arguments are parsed, questions must point at the diff,
 // statuses must be known values. Inputs are `unknown` on purpose.
-import type { ChangedFile, Move, PlanQuestion, QuestionKind, Status, Summary } from './types'
+import { known } from './learning/taxonomy'
+import type { ChangedFile, Move, PrContext, PlanQuestion, QuestionKind, Status, Summary, Turn } from './types'
 
-export const MIN_QUESTIONS = 3
-export const MAX_QUESTIONS = 10
+export const MIN_QUESTIONS = 1
+export const MAX_QUESTIONS = 8
 export const STATUSES: readonly Status[] = ['clear', 'recheck', 'not_discussed']
 
 type Raw = Record<string, unknown>
@@ -28,6 +29,8 @@ const ASKING = /(?:,\s*|\s)and\s+(?:what|how|why|which|when|where|who|does|do|di
 export const isCompound = (question: string) => (question.match(/\?/g) ?? []).length > 1 || ASKING.test(question)
 
 /** The questions of the plan in the order asked: the opener, then each kind in turn. */
+const classification = (value: unknown) => known(value) ? { concept: value } : {}
+
 function inTurns(plan: Raw): { kind: QuestionKind; q: Raw }[] {
   const lists = (['around', 'choice', 'what_if'] as const).map((kind) => list(plan[kind]).map((q) => ({ kind, q })))
   const turns = Array.from({ length: Math.max(0, ...lists.map((l) => l.length)) }, (_, i) => lists.flatMap((l) => l[i] ?? []))
@@ -36,8 +39,8 @@ function inTurns(plan: Raw): { kind: QuestionKind; q: Raw }[] {
 }
 
 /**
- * Keeps 3 to 10 questions on files of the diff; a line outside it is cleared.
- * A question that asks two things is dropped, unless fewer than 3 would remain.
+ * Keeps 1 to 8 questions on files of the diff; a line outside it is cleared.
+ * A question that asks two things is dropped, when single questions exist.
  */
 export function checkPlan(raw: unknown, files: ChangedFile[]): [PlanQuestion, ...PlanQuestion[]] {
   const byFile = new Map(files.map((f) => [f.file, new Set(f.lines)]))
@@ -48,11 +51,11 @@ export function checkPlan(raw: unknown, files: ChangedFile[]): [PlanQuestion, ..
     .map(({ kind, q }, i) => {
       const file = q.file as string
       const line = typeof q.line === 'number' && byFile.get(file)?.has(q.line) ? q.line : null
-      return { id: `q${i + 1}`, kind, topic: text(q.topic), file, line, question: text(q.question) }
+      return { id: `q${i + 1}`, kind, ...classification(q.concept), hint: text(q.hint).slice(0, 280), topic: text(q.topic), file, line, question: text(q.question) }
     })
   const [first, ...rest] = kept
   if (!first || kept.length < MIN_QUESTIONS) {
-    throw new Error(`the plan needs at least 3 questions on changed files, got ${kept.length}`)
+    throw new Error(`the plan needs at least 1 questions on changed files, got ${kept.length}`)
   }
   return [first, ...rest]
 }
@@ -64,34 +67,35 @@ export function checkPlan(raw: unknown, files: ChangedFile[]): [PlanQuestion, ..
 export function checkMove(raw: unknown, { final = false } = {}): Move {
   const move = record(raw)
   if (move.decision === 'wait' && !final) return { decision: 'wait' }
+  if (move.assessment === 'unsure') return { decision: 'next', assisted: true, reaction: text(move.evidence).slice(0, 350) }
+  if (['contradiction', 'vague'].includes(text(move.assessment))) {
+    return { decision: 'follow_up', text: text(move.text) || 'Which part of the change led you to that conclusion?' }
+  }
   if (move.decision === 'follow_up' && text(move.text)) return { decision: 'follow_up', text: text(move.text) }
-  return { decision: 'next', reaction: text(move.reaction) }
+  const reaction = text(move.reaction)
+  const neutral = /^(okay|got it|thanks|fair enough|i see|thank you)[.!]?$/i.test(reaction)
+  return { decision: 'next', reaction: neutral ? reaction : '' }
 }
 
-const wordCount = (value: string) => value.split(/\s+/).filter(Boolean).length
-
-/**
- * The answer as the developer meant it: the model's correction of the
- * transcript (misheard technical words fixed), kept only if it stays about
- * as long as what was heard; otherwise the transcript itself.
- */
-export function checkHeard(transcript: string, corrected: unknown): string {
-  const fixed = text(corrected)
-  const heard = wordCount(transcript)
-  const words = wordCount(fixed)
-  if (!fixed || words < heard * 0.6 - 2 || words > heard * 1.5 + 3) return transcript
-  return fixed
+// A help request is a private learning note, independent of any model verdict.
+function summaryStatus(value: unknown): Status {
+  return STATUSES.find(s => s === value) ?? 'not_discussed'
 }
 
 /** One item per planned question, with a known status and its place in the code. */
-export function checkSummary(raw: unknown, plan: PlanQuestion[]): Summary {
+export function checkSummary(raw: unknown, plan: PlanQuestion[], turns: Turn[] = [], docs: PrContext['docs'] = []): Summary {
   const given = new Map(list(record(raw).items).map((i) => [i.questionId, i]))
   return {
     overall: text(record(raw).overall),
     items: plan.map((q) => {
       const item = given.get(q.id) ?? {}
-      const status = STATUSES.find((s) => s === item.status) ?? 'not_discussed'
-      return { questionId: q.id, topic: q.topic, file: q.file, line: q.line, status, note: text(item.note), quote: text(item.quote) }
+      const status = q.assisted ? 'not_discussed' : summaryStatus(item.status)
+      const words = text(item.quote)
+      const exact = turns.some(t => t.role === 'dev' && t.questionId === q.id && t.text.includes(words))
+      const excerpt = text(item.excerpt)
+      const doc = excerpt.length >= 16 && excerpt.length <= 240 && docs.find(d => d.text.includes(excerpt))
+      const source = doc ? { reading: { path: doc.path, excerpt } } : {}
+      return { ...source, questionId: q.id, topic: q.topic, file: q.file, line: q.line, status, note: text(item.note), quote: exact ? words : '' }
     }),
   }
 }

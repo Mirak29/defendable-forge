@@ -7,7 +7,7 @@ import type { Move, PlanQuestion, Session, Turn } from './types'
 export const MAX_FOLLOW_UPS = 1
 
 const LINES = {
-  opening: "Let's go through your pull request. There are no wrong answers, and only you will see this.",
+  opening: "Only you see your answers. Let’s explore your pull request.",
   closing: "Thanks for walking me through it. I'm writing your summary now.",
 }
 
@@ -19,7 +19,7 @@ type NewSession = {
   accountId: string
   repoUuid: string
   prId: number
-  /** at least one question: checkPlan guarantees three */
+  /** at least one question: guaranteed by checkPlan */
   plan: [PlanQuestion, ...PlanQuestion[]]
   vocabulary?: string[]
   headCommit?: string | null
@@ -34,6 +34,7 @@ function say(text: string, questionId: string | null, at: number, lead = ''): Tu
 /** A new session: the opening words, then the first planned question. */
 export function newSession({ id, accountId, repoUuid, prId, plan, vocabulary = [], headCommit = null, now }: NewSession): Session {
   return {
+    badgeVersion: 2,
     id,
     accountId,
     repoUuid,
@@ -61,8 +62,17 @@ export function applyMove(session: Session, answer: string, move: Move, now: num
     return { ...session, followUps: session.followUps + 1, turns: [...turns, say(move.text, question.id, now)], updatedAt: now }
   }
 
+  const advanced = recordAssistance(session, question, move)
+  return advance(advanced, turns, move.decision === 'next' ? move.reaction.trim() : '', now)
+}
+
+function recordAssistance(session: Session, question: PlanQuestion, move: Move): Session {
+  if (move.decision !== 'next' || !move.assisted) return session
+  return { ...session, plan: session.plan.map(q => q.id === question.id ? { ...q, assisted: true } : q) }
+}
+
+function advance(session: Session, turns: Turn[], reaction: string, now: number): Session {
   const next = session.current + 1
-  const reaction = move.decision === 'next' ? move.reaction.trim() : ''
   const upcoming = session.plan[next]
   if (!upcoming) {
     return {
@@ -81,6 +91,24 @@ export function applyMove(session: Session, answer: string, move: Move, now: num
     turns: [...turns, say(upcoming.question, upcoming.id, now, reaction)],
     updatedAt: now,
   }
+}
+
+export function skipTopic(session: Session, now: number): Session {
+  const current = session.current + 1
+  const upcoming = session.plan[current]
+  // Preserve the cursor (turn count) for concurrent tabs, but drop skipped answers.
+  const turns = session.turns.map(t => t.questionId === session.plan[session.current]?.id ? say('', null, now) : t)
+  const advanced = { ...session, current, followUps: 0, updatedAt: now, turns }
+  if (upcoming) return { ...advanced, turns: [...advanced.turns, say(upcoming.question, upcoming.id, now)] }
+  const result = finish(advanced, now)
+  if (result.plan.length) return result
+  return { ...result, status: 'done', summary: { overall: 'No topics discussed. Come back whenever you like.', items: [] } }
+}
+
+export function finish(session: Session, now: number): Session {
+  const answered = new Set(session.turns.filter(t => t.role === 'dev').map(t => t.questionId))
+  const plan = session.plan.filter(q => answered.has(q.id))
+  return { ...session, plan, status: 'summarizing', current: plan.length, updatedAt: now }
 }
 
 /** Shows or hides the author's badge in the merge check; only a finished session has one. */

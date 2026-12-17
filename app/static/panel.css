@@ -1,0 +1,95 @@
+/* Custom UI inside Bitbucket. Use inherited Atlassian theme tokens throughout. */
+.def-panel { overflow-wrap: anywhere; min-width: 0; }
+.def-panel :where(p, ul, h3, h4) { margin-block: 0; }
+.def-row, .def-label, .def-steps, .def-steps li, .def-title {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-100);
+}
+.def-row { flex-wrap: wrap; justify-content: space-between; row-gap: var(--ds-space-075); }
+.def-label { gap: var(--ds-space-075); min-width: 0; }
+.def-muted, .def-duration { color: var(--ds-text-subtle); font: var(--ds-font-body-small); }
+.def-duration { white-space: nowrap; }
+.def-title { min-width: 0; }
+.def-heading { font: var(--ds-font-heading-small); color: var(--ds-text); }
+.def-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  background: var(--ds-background-brand-subtlest);
+  border-radius: var(--ds-radius-large);
+}
+.def-wave {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 16px;
+  gap: 2px;
+  color: var(--ds-icon-brand);
+}
+.def-wave i { width: 2px; border-radius: var(--ds-radius-full); background: currentColor; height: 38%; }
+.def-wave i:nth-child(2) { height: 76%; animation-delay: -0.42s; }
+.def-wave i:nth-child(3) { height: 100%; animation-delay: -0.21s; }
+.def-wave i:nth-child(4) { height: 62%; animation-delay: -0.54s; }
+.def-wave i:nth-child(5) { animation-delay: -0.32s; }
+@media (prefers-reduced-motion: no-preference) {
+  .def-wave-active i { animation-name: def-sound; animation-duration: .68s; animation-iteration-count: infinite; animation-direction: alternate; }
+  @keyframes def-sound { from { transform: scaleY(.28); } to { transform: scaleY(1); } }
+}
+.def-panel .def-steps {
+  margin: 0;
+  padding: 0;
+  gap: var(--ds-space-150);
+  list-style: none;
+  flex-wrap: wrap;
+  counter-reset: step;
+}
+.def-steps li { margin: 0; counter-increment: step; }
+.def-steps li::before {
+  content: counter(step);
+  background: var(--ds-background-neutral);
+  font: var(--ds-font-heading-xxsmall);
+  color: var(--ds-text-subtle);
+  border-radius: var(--ds-radius-full);
+  min-width: 20px;
+  line-height: 20px;
+  text-align: center;
+}
+@media (max-width: 620px) {
+  .def-panel .def-steps { flex-direction: column; align-items: start; gap: var(--ds-space-075); }
+}
+.def-info { display: flex; align-items: flex-start; gap: var(--ds-space-075); }
+.def-info > :first-child { flex: none; }
+.def-meter { display: flex; gap: var(--ds-space-050); }
+.def-meter span { flex: 1; height: 4px; border-radius: var(--ds-radius-full); background: var(--ds-background-neutral); }
+.def-meter .def-filled { background: var(--ds-background-brand-bold); }
+.def-question { background: var(--ds-background-neutral-subtle-hovered); border-radius: var(--ds-radius-large); padding: var(--ds-space-150) var(--ds-space-200); }
+.def-heading:focus-visible, .def-panel summary:focus-visible {
+  outline: 2px solid var(--ds-border-focused);
+  outline-offset: -2px;
+}
+.def-panel summary {
+  cursor: pointer;
+  font: var(--ds-font-heading-xsmall);
+  padding: var(--ds-space-100) var(--ds-space-050);
+  border-radius: var(--ds-radius-small);
+}
+.def-panel summary:hover { background: var(--ds-background-neutral-subtle-hovered); }
+.def-panel details[open] > summary { margin-bottom: var(--ds-space-100); }
+.def-panel code { font: var(--ds-font-code); font-size: .94em; background: var(--ds-background-neutral); border-radius: var(--ds-radius-small); padding-inline: var(--ds-space-025); }
+.def-panel :where(a, li, p) { overflow-wrap: anywhere; }
+.def-panel [role="status"].def-label { flex-wrap: wrap; }
+.def-tools { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ds-space-075); }
+.def-tools > :last-child { margin-inline-start: auto; }
+.def-counter { white-space: nowrap; }
+.def-error { color: var(--ds-text-danger); }
+.def-team-choice select {
+  font: inherit;
+  color: var(--ds-text);
+  background: var(--ds-background-input);
+  border: 1px solid var(--ds-border-input);
+  border-radius: var(--ds-radius-small);
+  padding: var(--ds-space-075);
+}

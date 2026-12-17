@@ -77,7 +77,7 @@ function repository(get: Get, base: string, ref: string) {
   const importsOf = async (path: string) => {
     const source = await read(path)
     if (!source) return []
-    const targets = await Promise.all(relativeImports(source).map((spec) => resolve(path, spec)))
+    const targets = await Promise.all(relativeImports(source).slice(0, 12).map((spec) => resolve(path, spec)))
     return targets.filter((target): target is string => target !== null)
   }
 
@@ -90,7 +90,7 @@ type Found = Map<string, string>
 
 /** What the change relies on: the modules the changed files import. */
 async function addImported(repo: Repository, changed: Set<string>, found: Found) {
-  for (const path of [...changed].filter((p) => CODE.test(p))) {
+  for (const path of [...changed].filter((p) => CODE.test(p)).slice(0, 6)) {
     for (const target of await repo.importsOf(path)) {
       if (!changed.has(target) && !found.has(target)) found.set(target, `imported by ${path}`)
     }
@@ -99,7 +99,7 @@ async function addImported(repo: Repository, changed: Set<string>, found: Found)
 
 /** What the change affects: files in the same folders that import a changed file. */
 async function addImporters(repo: Repository, changed: Set<string>, found: Found) {
-  const folders = await Promise.all([...new Set([...changed].map(dirOf))].map(repo.list))
+  const folders = await Promise.all([...new Set([...changed].map(dirOf))].slice(0, 6).map(repo.list))
   const neighbours = folders
     .flat()
     .filter((p) => CODE.test(p) && !changed.has(p) && !found.has(p))
@@ -111,12 +111,20 @@ async function addImporters(repo: Repository, changed: Set<string>, found: Found
 }
 
 async function gather(get: Get, base: string, ref: string, changed: string[]): Promise<RelatedFile[]> {
-  const repo = repository(get, base, ref)
+  // Reserve six reads for the selected files. Bound exploration even when
+  // a PR touches many folders or an individual module has many imports.
+  let remaining = 24 - MAX_RELATED_FILES
+  const repo = repository(async path => {
+    if (remaining <= 0) return { status: 404, text: '' }
+    remaining--
+    return get(path)
+  }, base, ref)
   const isChanged = new Set(changed)
   const found: Found = new Map()
   await addImported(repo, isChanged, found)
   await addImporters(repo, isChanged, found)
 
+  remaining += MAX_RELATED_FILES
   const picked = [...found].slice(0, MAX_RELATED_FILES)
   const texts = await Promise.all(picked.map(([path]) => repo.read(path)))
   return picked.flatMap(([path, why], i) => {

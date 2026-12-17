@@ -71,3 +71,10 @@ test('a repository it cannot read gives no related code, not an error', async ()
   assert.deepEqual(await gatherRelated(failing, base, 'head', ['src/payments/webhook.ts']), [])
   assert.deepEqual(await gatherRelated(fakeBitbucket({}).get, base, 'head', ['src/payments/webhook.ts']), [])
 })
+
+test('large changes impose a hard read budget, even across directories', async () => {
+  const { get, calls } = fakeBitbucket({})
+  const changed = Array.from({length:100}, (_,i) => 'dir' + i + '/file.ts')
+  await gatherRelated(get, base, 'head', changed)
+  assert.ok(calls.length <= 24, String(calls.length))
+})

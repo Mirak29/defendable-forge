@@ -8,18 +8,24 @@ permissions:
       # Atlaskit components inject their CSS at runtime (Compiled, Emotion).
       - 'unsafe-inline'
 modules:
+  bitbucket:repoMainMenuPage:
+    - key: defendable-insights
+      title: Defendable
+      resource: panel
+      resolver:
+        function: resolver
   bitbucket:repoPullRequestOverviewPanel:
     - key: defendable-panel
       # The panel header says what the panel is for, even while it is collapsed.
-      title: 'Defendable: explain before you merge'
+      title: 'Defendable: explore your changes'
       resource: panel
       resolver:
         function: resolver
   # Add it as not required: it informs reviewers and never blocks a merge.
   bitbucket:mergeCheck:
     - key: defendable-check
-      name: Explained by the author
-      description: Shows whether the author explained the changes, and where to look. Add it as not required.
+      name: Defendable panel
+      description: Open the Defendable panel for the current shared explanation. Configure as optional.
       function: check
       triggers:
         - on-code-pushed

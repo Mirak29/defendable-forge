@@ -86,8 +86,15 @@ test('the author sees word for word what reviewers would see, before sharing', (
   assert.equal(previewOf(done([], { status: 'summarizing' })), null)
 })
 
-test('the check in Bitbucket carries the same name the author is shown', async () => {
-  const { readFile } = await import('node:fs/promises')
-  const manifest = await readFile(new URL('../manifest.yml', import.meta.url), 'utf8')
-  assert.match(manifest, new RegExp(`name: ${CHECK_NAME}\r?\n`))
+test('unknown revisions and unanswered plans cannot attest understanding', () => {
+  assert.equal(badgeOf(done([], { headCommit: null }), null).success, false)
+  const skipped = done([point('Retries', 'a.ts', 3, 'not_discussed')])
+  assert.equal(badgeOf(skipped, skipped.headCommit).success, false)
+  assert.equal(previewOf(skipped), null)
+})
+
+test('a partial explanation includes its limits', () => {
+  const session = done([point('done','a.ts',1,'clear'), point('unknown','a.ts',2,'not_discussed')], { partial: true })
+  assert.match(previewOf(session)!.message, /Partial diff/)
+  assert.match(previewOf(session)!.message, /1 not discussed/)
 })

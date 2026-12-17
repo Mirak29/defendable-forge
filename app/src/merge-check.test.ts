@@ -1,45 +1,34 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runCheck, UNREADABLE } from './merge-check'
-import type { Session } from './types'
+import { panelFor, check } from './merge-check'
+import { newSession } from './session'
 
-const event = { workspace: { uuid: '{ws}' }, repository: { uuid: '{repo}' }, pullrequest: { id: 7 }, trigger: { type: 'on-code-pushed' } }
+const where = { workspaceId: 'w', repoUuid: '{repo}', prId: 7, accountId: 'reviewer' }
+const q = { id: 'q', topic: 'Retries', file: 'f.ts', line: 8, question: 'Why?' }
+const base = newSession({ ...where, id: 's', plan: [q], now: 0, headCommit: 'abc1234' })
+const summary = { overall: 'private', items: [{ ...q, questionId: q.id, status: 'recheck' as const, note: 'private', quote: 'secret' }] }
 
-const pullRequest = JSON.stringify({ author: { account_id: 'author-1' }, source: { commit: { hash: 'abc1234def' } } })
-
-const shared: Session = {
-  id: 's1',
-  accountId: 'author-1',
-  repoUuid: '{repo}',
-  prId: 7,
-  headCommit: 'abc1234def',
-  plan: [],
-  vocabulary: [],
-  status: 'done',
-  current: 0,
-  followUps: 0,
-  turns: [],
-  summary: { overall: '', items: [] },
-  createdAt: 0,
-  updatedAt: 0,
-  shared: true,
-}
-
-test('the check reads the author’s own session for this pull request', async () => {
-  const asked: string[] = []
-  const badge = await runCheck(event, {
-    get: async (path) => (asked.push(path), { status: 200, text: pullRequest }),
-    load: async (key) => (asked.push(key), shared),
+test('only the live author badge crosses accounts, including after withdrawal and push', async () => {
+  let shared = false
+  let head = 'abc1234'
+  const get = async () => ({ status: 200, text: JSON.stringify({ author: { account_id: 'author' }, source: { commit: { hash: head } } }) })
+  const read = () => panelFor(where, get, async key => {
+    assert.equal(key, 'session:author:repo:7')
+    return { ...base, status: 'done', shared, summary }
   })
-  assert.deepEqual(asked, ['/2.0/repositories/%7Bws%7D/%7Brepo%7D/pullrequests/7', 'session:author-1:repo:7'])
-  assert.equal(badge.success, true)
-  assert.match(badge.message, /^Explained on commit abc1234\./)
+  assert.equal((await read()).review?.badge, null)
+  shared = true
+  const result = await read()
+  assert.match(result.review!.badge!.message, /Retries/)
+  assert.doesNotMatch(JSON.stringify(result), /private|secret/)
+  shared = false
+  assert.equal((await read()).review?.badge, null)
+  shared = true
+  head = 'def5678'
+  assert.equal((await read()).review?.badge, null)
+  assert.doesNotMatch(check().message, /Retries|Explained on/)
 })
 
-test('an unreadable pull request or a malformed event fails the check with a way out', async () => {
-  const load = async () => shared
-  const notFound = await runCheck(event, { get: async () => ({ status: 404, text: '' }), load })
-  const noAuthor = await runCheck(event, { get: async () => ({ status: 200, text: '{}' }), load })
-  const malformed = await runCheck({ pullrequest: { id: 'x' } }, { get: async () => ({ status: 200, text: pullRequest }), load })
-  for (const badge of [notFound, noAuthor, malformed]) assert.deepEqual(badge, { success: false, message: UNREADABLE })
+test('access failures never read storage', async () => {
+  await assert.rejects(panelFor(where, async () => ({ status: 403, text: '' }), async () => assert.fail()))
 })

@@ -3,14 +3,28 @@
 // first too, so that Forge sizes the panel for the text as it will stay
 // (see font.ts).
 import '@atlaskit/css-reset'
+import Button from '@atlaskit/button/new'
 import { createRoot } from 'react-dom/client'
 import { view } from '@forge/bridge'
+import { Insights } from './insights'
 import { App } from './app'
 import { waitForTextFont } from './font'
 
-const root = document.getElementById('app')
-if (root) {
-  void Promise.all([view.theme.enable().catch(() => {}), waitForTextFont(document.fonts, 1000)]).then(() =>
-    createRoot(root).render(<App />),
-  )
+const container = document.getElementById('app')
+if (container) {
+  const root = createRoot(container)
+  async function open() {
+    root.render(<div role="status">Loading Defendable…</div>)
+    try {
+      const [context] = await Promise.all([
+        view.getContext(), view.theme.enable().catch(() => {}), waitForTextFont(document.fonts, 1000),
+      ])
+      root.render(context.moduleKey === 'defendable-insights' ? <Insights /> : <App />)
+    } catch {
+      root.render(<div role="alert">
+        Could not connect to Bitbucket. <Button onClick={() => void open()}>Try again</Button>
+      </div>)
+    }
+  }
+  void open()
 }

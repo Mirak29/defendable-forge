@@ -1,23 +1,31 @@
 // Resolvers of the explain-back panel. Identity and the pull request always
 // come from the trusted resolver context, never from the payload, so a
 // person can only read and write their own session.
+import { resources } from './learning/actions'
+import { sampleConversation, sampleLimit } from './sample'
+import { meter } from './usage'
+import { members, groupReport, readable } from './learning/group'
+import { progression } from './learning/progress'
+import { aggregate } from './learning/aggregate'
+import { lifetime, forStorage, fromStorage, contributions, receipt, consent, withdraw, change } from './learning/store'
+import { signalsOf } from './learning/signals'
+import { randomUUID } from 'node:crypto'
 import Resolver from '@forge/resolver'
 import api, { assumeTrustedRoute } from '@forge/api'
 import { chat, type Prompt } from '@forge/llm'
 import { kvs } from '@forge/kvs'
-import { gatherContext, type Get } from './pr-context'
+import { requireReadable, gatherContext, type Get } from './pr-context'
 import { changedFiles } from './diff'
-import { MODELS, TOOLS, planMessages, moveMessages, summaryMessages, type ChatMessage } from './prompts'
-import { toolArguments, checkPlan, checkMove, checkSummary, checkHeard } from './llm-output'
+import { MODELS, TOOLS, questionCount, planMessages, moveMessages, summaryMessages, type ChatMessage } from './prompts'
+import { toolArguments, checkPlan, checkMove, checkSummary } from './llm-output'
 import { vocabularyOf } from './vocabulary'
-import { newSession, applyMove, share } from './session'
-import { runCheck } from './merge-check'
+import { newSession, applyMove, finish, skipTopic, share } from './session'
+import { panelFor, identity } from './merge-check'
 import { previewOf } from './badge'
 import { field } from './field'
-import { sessionKey, contextKey } from './store'
-import { Problem, type PrContext, type Reply, type Session, type SessionView, type Where } from './types'
+import { sessionKey, contextKey, live, retentionOptions } from './store'
+import { MAX_ANSWER_CHARS, Problem, type PrContext, type Reply, type Session, type SessionView, type Where } from './types'
 
-const MAX_ANSWER_CHARS = 4000
 
 type Payload = Record<string, unknown> | undefined
 type Request = { payload?: unknown; context: unknown }
@@ -52,7 +60,7 @@ const payloadOf = (payload: unknown): Payload =>
   payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : undefined
 
 const bitbucketGet: Get = async (path) => {
-  const res = await api.asApp().requestBitbucket(assumeTrustedRoute(path))
+  const res = await api.asUser().requestBitbucket(assumeTrustedRoute(path))
   return { status: res.status, text: await res.text() }
 }
 
@@ -65,19 +73,43 @@ async function askTool(model: string, messages: ChatMessage[], tool: (typeof TOO
     tool_choice: { type: 'function', function: { name: tool.function.name } },
     max_completion_tokens: maxTokens,
   } as unknown as Prompt
-  return toolArguments(await chat(prompt), tool.function.name)
+  const result = await chat(prompt)
+  await meter(model, result.usage)
+  return toolArguments(result, tool.function.name)
+}
+
+function withReferences(session: Session) {
+  const pages = resources(session.repoUuid)?.pages
+  const summary = session.summary
+  if (!pages || !summary) return summary
+  const items = summary.items.map(item => {
+    const id = session.plan.find(q => q.id === item.questionId)?.concept
+    const reference = id ? pages[id] : undefined
+    return reference ? { ...item, reference } : item
+  })
+  return { ...summary, items }
 }
 
 // What the panel needs to show; the plan's questions stay on the server.
 function view(session: Session | undefined | null): SessionView | null {
   if (!session) return null
+  const point = session.status === 'asking' ? session.plan[session.current] : undefined
   return {
+    summaryRevision: session.status === 'done' ? session.revision : undefined,
+    retentionDays: lifetime(),
+    signals: signalsOf(session),
+    contribution: receipt(session),
+    hint: point?.hint,
+    location: point && { file: point.file, line: point.line },
+    followUp: session.followUps > 0,
     id: session.id,
+    typed: session.typed === true,
+    partial: session.partial === true,
     status: session.status,
     turns: session.turns.map(({ role, lead, text }) => (lead ? { role, lead, text } : { role, text })),
     asked: Math.min(session.current + 1, session.plan.length),
     total: session.plan.length,
-    summary: session.summary,
+    summary: withReferences(session),
     vocabulary: session.vocabulary ?? [],
     prUrl: session.prUrl ?? null,
     shared: session.shared === true,
@@ -94,34 +126,136 @@ const safely =
       return await fn(req)
     } catch (error) {
       if (error instanceof Problem) return { problem: error.code }
-      console.error('resolver failed:', error instanceof Error ? error.message : String(error))
+      console.error('resolver failed', error instanceof Error ? error.name : 'unknown')
       return { problem: 'unexpected' }
     }
   }
 
-const loadSession = (where: Where) => kvs.get<Session>(sessionKey(where))
+const loadSession = (where: Where) => fromStorage(sessionKey(where))
 const loadContext = async (where: Where) => {
   const pr = await kvs.get<PrContext>(contextKey(where))
   if (!pr) throw new Problem('session_lost')
   return pr
 }
-const answerOf = (payload: Payload) => String(payload?.text ?? '').trim().slice(0, MAX_ANSWER_CHARS)
+// Only hold the lock while comparing and writing. A model call can be
+// arbitrarily slow and must never block a reset or resurrect an old session.
+function sameRevision(current?: Session | null, expected?: Session | null) {
+  return current?.id === expected?.id && current?.revision === expected?.revision
+}
+
+async function write(where: Where, expected: Session | null, next: Session | null, pr?: PrContext) {
+  const key = sessionKey(where)
+  const contribution = await change(expected, next)
+  const lock = 'writing:' + key
+  try {
+    await kvs.set(lock, true, { keyPolicy: 'FAIL_IF_EXISTS', ttl: { value: 60, unit: 'SECONDS' } })
+  } catch {
+    throw new Problem('conflict')
+  }
+  try {
+    const current = live(await kvs.get<Session>(key))
+    if (!sameRevision(current, expected)) throw new Problem('conflict')
+    const tx = kvs.transact()
+    contribution?.(tx)
+    if (next) {
+      const options = retentionOptions(next, expected === next)
+      if (pr) tx.set(contextKey(where), pr, undefined, options).delete('preview:' + key)
+      if (next.status === 'done') tx.delete(contextKey(where))
+      // Return the same revision to the caller that we persist in this transaction.
+      next.revision = randomUUID()
+      tx.set(key, forStorage(next), undefined, options)
+    } else tx.delete(key).delete(contextKey(where))
+    await tx.execute()
+  } finally {
+    await kvs.delete(lock)
+  }
+}
+
+async function currentSession(where: Where, payload: unknown) {
+  const current = await loadSession(where)
+  const sent = payloadOf(payload)
+  if (!current || current.id !== sent?.id || current.turns.length !== sent.turns) throw new Problem('conflict')
+  // The turn count stops changing after completion. A tab opened before a
+  // share, withdrawal or correction must review the updated summary first.
+  if (current.status === 'done' && current.revision !== sent.summaryRevision) throw new Problem('conflict')
+  return current
+}
+
+async function verifyHead(where: Where, session: Session) {
+  const { author, head } = await identity(where, bitbucketGet)
+  if (author !== where.accountId) throw new Problem('not_in_pr')
+  if (!head || head !== session.headCommit) throw new Problem('outdated')
+}
+
+// An idempotent retry still delivers private text. A valid session cursor
+// alone does not prove the caller can still read the PR.
+async function verifiedReply(where: Where, session: Session) {
+  await verifyHead(where, session)
+  return { session: view(session) }
+}
+
+function answerOf(payload: Payload) {
+  const answer = typeof payload?.text === 'string' ? payload.text.trim() : ''
+  if (answer.length > MAX_ANSWER_CHARS) throw new Problem('too_long')
+  return answer
+}
 
 resolver.define(
   'session:get',
-  safely(async ({ context }) => ({ session: view(await loadSession(whereFrom(context))) })),
+  safely(async ({ context }) => {
+    const where = whereFrom(context)
+    const panel = await panelFor(where, bitbucketGet, async key => live(await kvs.get<Session>(key)))
+    if (panel.review) return panel
+    const session = await loadSession(where)
+    // Upgrade legacy records on the author's first visit, without changing
+    // consent, republishing a badge or extending the original grace period.
+    if (session && session.expiresAt === undefined) {
+      const pr = session.status === 'done' ? undefined : await kvs.get<PrContext>(contextKey(where))
+      await write(where, session, session, pr)
+    }
+    const own = view(session)
+    if (own && (!panel.head || session?.headCommit !== panel.head)) {
+      own.outdated = true
+      own.badge = null
+      own.prUrl = null
+      delete own.location
+    }
+    return { session: own }
+  }),
 )
+
+// Only the plan is cached. Never copy the diff or a personal answer into a preview.
+async function prepare(where: Where) {
+  const { author, head } = await identity(where, bitbucketGet)
+  if (author !== where.accountId) throw new Problem('not_in_pr')
+  const pr = await gatherContext(bitbucketGet, where)
+  if (!head || pr.headCommit !== head) throw new Problem('outdated')
+  if (!pr.diff.trim()) throw new Problem('no_changes')
+  const files = changedFiles(pr.diff)
+  if (!files.length) throw new Problem('unsupported')
+  const key = 'preview:' + sessionKey(where)
+  const cached = await kvs.get<{ head: string; plan: ReturnType<typeof checkPlan> }>(key)
+  if (cached?.head === head) return { pr, plan: cached.plan }
+  const raw = await askTool(MODELS.plan, planMessages(pr), TOOLS.plan, 4000)
+  const plan = checkPlan(raw, files)
+  plan.splice(questionCount(pr.diff))
+  await kvs.set(key, { head, plan }, { ttl: { value: 1, unit: 'HOURS' } })
+  return { pr, plan }
+}
+
+resolver.define('session:preview', safely(async ({ context }) => {
+  const { pr, plan } = await prepare(whereFrom(context))
+  const { question, file, line } = plan[0]
+  return { preview: { question, file, line, prUrl: pr.url } }
+}))
 
 resolver.define(
   'session:start',
-  safely(async ({ context }) => {
+  safely(async ({ context, payload }) => {
     const where = whereFrom(context)
-    const pr = await gatherContext(bitbucketGet, where)
-    if (!pr.diff.trim()) return { problem: 'no_changes' }
-    const raw = await askTool(MODELS.plan, planMessages(pr), TOOLS.plan, 4000)
-    const plan = checkPlan(raw, changedFiles(pr.diff))
+    const { pr, plan } = await prepare(where)
     const created = newSession({
-      id: `${Date.now()}`,
+      id: randomUUID(),
       accountId: where.accountId,
       repoUuid: where.repoUuid,
       prId: where.prId,
@@ -130,12 +264,17 @@ resolver.define(
       headCommit: pr.headCommit,
       now: Date.now(),
     })
-    const session: Session = { ...created, prUrl: pr.url }
-    await kvs.set(contextKey(where), pr)
-    await kvs.set(sessionKey(where), session)
+    const conditions = { series: '1/' + Object.values(MODELS).join('/'), size: questionCount(pr.diff) <= 3 ? 'short' as const : 'long' as const }
+    const session: Session = { ...created, conditions, prUrl: pr.url, partial: pr.partial === true, typed: payloadOf(payload)?.typed === true }
+    await write(where, null, session, pr)
     return { session: view(session) }
   }),
 )
+
+function reusable(session: Session, answer: string, final: boolean) {
+  const pending = session.pending
+  return pending?.turns === session.turns.length && pending.answer === answer && pending.final === final
+}
 
 // Turn-taking, as Oracle did it in Defendable 1.0: at a pause the next move
 // is prepared ("think") but not yet applied. If the developer starts
@@ -146,19 +285,17 @@ resolver.define(
   safely(async ({ payload: rawPayload, context }) => {
     const payload = payloadOf(rawPayload)
     const where = whereFrom(context)
-    const session = await loadSession(where)
-    if (!session || session.status !== 'asking') return { session: view(session) }
-    if (payload?.turns !== session.turns.length) return { session: view(session) }
+    const session = await currentSession(where, payload)
+    if (session.status !== 'asking') return verifiedReply(where, session)
     const answer = answerOf(payload)
     if (!answer) return { problem: 'unexpected' }
     const final = payload?.final === true
-    const pr = await loadContext(where)
+    const [pr] = await Promise.all([loadContext(where), verifyHead(where, session)])
+    if (reusable(session, answer, final)) return {ready:true}
     const raw = await askTool(MODELS.move, moveMessages(session, pr, answer, { final }), TOOLS.move, 1000)
     const move = checkMove(raw, { final })
     if (move.decision === 'wait') return { wait: true }
-    // The transcript as they meant it (misheard technical words fixed).
-    const heard = checkHeard(answer, raw.heard)
-    await kvs.set(sessionKey(where), { ...session, pending: { turns: session.turns.length, answer, heard, move } })
+    await write(where, session, { ...session, pending: { final, turns: session.turns.length, answer, move } })
     return { ready: true }
   }),
 )
@@ -168,57 +305,158 @@ resolver.define(
   safely(async ({ payload: rawPayload, context }) => {
     const payload = payloadOf(rawPayload)
     const where = whereFrom(context)
-    const session = await loadSession(where)
-    const pending = session?.pending
+    const session = await currentSession(where, payload)
+    const pending = session.pending
     // Applied once, and only for the answer it was prepared for.
-    if (!session || !pending || pending.turns !== session.turns.length || pending.answer !== answerOf(payload)) {
-      return { session: view(session), stale: true }
+    if (!pending || pending.turns !== session.turns.length || pending.answer !== answerOf(payload)) {
+      throw new Problem('conflict')
     }
+    // The source can change while the model considers a draft.
+    await verifyHead(where, session)
     const { pending: _, ...rest } = session
-    const updated = applyMove(rest, pending.heard ?? pending.answer, pending.move, Date.now())
-    await kvs.set(sessionKey(where), updated)
+    if (payload?.hinted === true) {
+      rest.plan = rest.plan.map((q,i) => i === rest.current ? {...q, hinted:true} : q)
+    }
+    const updated = applyMove(rest, pending.answer, pending.move, Date.now())
+    await write(where, session, updated)
     return { session: view(updated) }
   }),
 )
 
+resolver.define('session:action', safely(async ({ context, payload }) => {
+  const where = whereFrom(context)
+  const current = await currentSession(where, payload)
+  if (current.status !== 'asking') throw new Problem('conflict')
+  await verifyHead(where, current)
+  const { pending: _, ...session } = current
+  const action = payloadOf(payload)?.action
+  if (action !== 'finish' && action !== 'skip') throw new Problem('conflict')
+  const updated = action === 'skip' ? skipTopic(session, Date.now()) : finish(session, Date.now())
+  if (action === 'finish' && !updated.plan.length) throw new Problem('conflict')
+  await write(where, current, updated)
+  return { session: view(updated) }
+}))
+
 resolver.define(
   'session:summarize',
-  safely(async ({ context }) => {
+  safely(async ({ context, payload }) => {
     const where = whereFrom(context)
-    const session = await loadSession(where)
-    if (!session || session.status !== 'summarizing') return { session: view(session) }
+    const session = await currentSession(where, payload)
+    if (session.status !== 'summarizing') return verifiedReply(where, session)
+    await verifyHead(where, session)
     const pr = await loadContext(where)
-    const raw = await askTool(MODELS.summary, summaryMessages(session, pr), TOOLS.summary, 4000)
-    const done: Session = { ...session, status: 'done', summary: checkSummary(raw, session.plan), updatedAt: Date.now() }
-    await kvs.set(sessionKey(where), done)
+    const discussed = finish(session, Date.now())
+    discussed.turns = discussed.turns.filter(t => discussed.plan.some(q => t.questionId === q.id))
+    const raw = await askTool(MODELS.summary, summaryMessages(discussed, pr), TOOLS.summary, 4000)
+    await verifyHead(where, session)
+    const done: Session = { ...session, status: 'done', summary: checkSummary(raw, discussed.plan, discussed.turns, pr.docs), updatedAt: Date.now() }
+    await write(where, session, done)
     return { session: view(done) }
   }),
 )
 
 resolver.define(
   'session:reset',
-  safely(async ({ context }) => {
+  safely(async ({ context, payload }) => {
     const where = whereFrom(context)
-    await kvs.delete(sessionKey(where))
-    await kvs.delete(contextKey(where))
+    await write(where, await currentSession(where, payload), null)
     return { session: null }
   }),
 )
 
-// The author shows or hides their badge in the merge check (see badge.ts).
+resolver.define('session:feedback', safely(async ({ context, payload }) => {
+  const where = whereFrom(context)
+  const current = await currentSession(where, payload)
+  if (current.status !== 'done' || !current.summary) throw new Problem('conflict')
+  await verifyHead(where, current)
+  const data = payloadOf(payload)
+  const summary = structuredClone(current.summary)
+  if (typeof data?.useful === 'boolean') {
+    summary.useful = data.useful
+  } else {
+    const item = summary.items.find(i => i.questionId === data?.questionId)
+    if (!item || current.shared || typeof data?.disputed !== 'boolean') throw new Problem('conflict')
+    item.disputed = data.disputed
+  }
+  const base = typeof data?.useful === 'boolean' ? current : withdraw(current)
+  const updated = { ...base, summary, updatedAt: Date.now() }
+  await write(where, current, updated)
+  return { session: view(updated) }
+}))
+
+resolver.define('session:contribute', safely(async ({ context, payload }) => {
+  const where = whereFrom(context)
+  const current = await currentSession(where, payload)
+  if (current.status !== 'done') throw new Problem('conflict')
+  const data = payloadOf(payload)
+  if (data?.requests !== null) {
+    if (data?.retentionDays !== lifetime()) throw new Problem('conflict')
+    await verifyHead(where, current)
+  }
+  const updated = data?.requests === null ? withdraw(current) : consent(current, data?.preview, data?.requests)
+  await write(where, current, updated)
+  return data?.requests === null ? {} : { session: view(updated) }
+}))
+
+// Only the PR author may publish, and only for a verified current commit.
 resolver.define(
   'session:share',
   safely(async ({ payload, context }) => {
     const where = whereFrom(context)
-    const session = await loadSession(where)
-    if (!session) return { session: null }
-    const updated = share(session, payloadOf(payload)?.shared === true, Date.now())
-    if (updated !== session) await kvs.set(sessionKey(where), updated)
-    return { session: view(updated) }
+    const session = await currentSession(where, payload)
+    const publish = payloadOf(payload)?.shared === true
+    if (publish) {
+      await verifyHead(where, session)
+      const badge = previewOf(session)
+      if (!badge) throw new Problem('outdated')
+      if (payloadOf(payload)?.preview !== badge.message) throw new Problem('conflict')
+    }
+    const updated = share(session, publish, Date.now())
+    if (updated !== session) await write(where, session, updated)
+    // Withdrawal remains available after access loss. Return no private
+    // contents until session:get has checked the current permissions.
+    return publish ? { session: view(updated) } : {}
   }),
 )
 
+// The repository page has no pull request. Its scope always comes from Forge.
+function repositoryScope(context: unknown) {
+  const repo = field(field(field(context, 'extension'), 'repository'), 'uuid')
+  const workspace = field(context, 'workspaceId')
+  if (!field(context,'accountId') || typeof workspace !== 'string' || typeof repo !== 'string') throw new Problem('access')
+  return { repo, workspace }
+}
+
+// One optional, stateless answer. Never load a PR or use a session key.
+// The browser cannot supply the prompt, the diff or a sharing destination.
+resolver.define('sample:reflect', safely(async ({ context, payload }) => {
+  const { repo, workspace } = repositoryScope(context)
+  const answer = answerOf(payloadOf(payload))
+  if (!answer) throw new Problem('unexpected')
+  if (answer.length > sampleLimit) throw new Problem('too_long')
+  await readable(bitbucketGet, workspace, repo)
+  const { pr, session } = sampleConversation(answer)
+  const raw = await askTool(MODELS.summary, summaryMessages(session, pr, 'sample'), TOOLS.summary, 2000)
+  const summary = checkSummary(raw, session.plan, session.turns, pr.docs)
+  return { sampleNote: summary.items[0]?.note || summary.overall }
+}))
+
+resolver.define('team:group', safely(async ({ context }) => {
+  const {repo, workspace} = repositoryScope(context)
+  return groupReport(bitbucketGet, workspace, repo)
+}))
+
+resolver.define('team:get', safely(async ({ context }) => {
+  const {repo, workspace} = repositoryScope(context)
+  const result = await readable(bitbucketGet, workspace, repo)
+  const name = field(JSON.parse(result.text), 'full_name')
+  // Only navigate to a Bitbucket-relative repository path, never a payload URL.
+  const pullRequests = typeof name === 'string' && /^[\w-][\w.-]*\/[\w-][\w.-]*$/.test(name)
+    ? '/' + name + '/pull-requests/' : undefined
+  const rows = await contributions(repo)
+  return { pullRequests, insights: aggregate(rows), progress: progression(rows), resources: resources(repo), group: !!members(repo), retentionDays: lifetime() }
+}))
+
 export const handler = resolver.getDefinitions()
 
-/** The merge check: never required, so it informs reviewers and never blocks. */
-export const check = (event: unknown) => runCheck(event, { get: bitbucketGet, load: (key) => kvs.get<Session>(key) })
+export { check } from './merge-check'

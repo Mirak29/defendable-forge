@@ -60,19 +60,24 @@ test('the plan request shows the existing code linked to the change and asks for
   const [system, user] = [contentOf(planMessages(context), 0), contentOf(planMessages(context), 1)]
   assert.match(user, /^## src\/client\.ts \(imported by w\.ts\)$/m)
   assert.match(user, /It fails with a 503 during deployments\./)
-  assert.match(system, /Ask 5 questions/)
+  assert.match(system, /Limit including the opener: 1/)
   assert.doesNotMatch(system, /\{count\}/)
 })
 
-test('a bigger change gets more questions, from 5 to 10', () => {
+test('a bigger change gets more questions, from 1 to 8', () => {
   const added = (n: number) => 'diff --git a/w.ts b/w.ts\n+++ b/w.ts\n@@ -0,0 +1 @@\n' + '+x\n'.repeat(n)
-  assert.equal(questionCount(added(1)), 5)
-  assert.equal(questionCount(added(80)), 7)
-  assert.equal(questionCount(added(5000)), 10)
+  assert.equal(questionCount(added(1)), 1)
+  assert.equal(questionCount(added(80)), 5)
+  assert.equal(questionCount(added(5000)), 8)
 })
 
-test('the plan asks for an opener, then lists by kind, with at least two choices to defend', () => {
+test('the plan asks for an opener, then lists by kind, allowing just the opener', () => {
   const { properties, required } = TOOLS.plan.function.parameters
   assert.deepEqual(required, ['opener', 'around', 'choice', 'what_if'])
-  assert.deepEqual([properties.around.minItems, properties.choice.minItems, properties.what_if.minItems], [1, 2, 1])
+  assert.deepEqual([properties.around.minItems, properties.choice.minItems, properties.what_if.minItems], [0, 0, 0])
+})
+
+test('asks for evidence and an assessment before deciding on a follow-up', () => {
+  assert.ok(TOOLS.move.function.parameters.required.includes('assessment'))
+  assert.ok(TOOLS.move.function.parameters.required.includes('evidence'))
 })

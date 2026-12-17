@@ -39,3 +39,9 @@ test('numbers the added and kept lines with their line in the new file', () => {
 test('an empty diff has no files', () => {
   assert.deepEqual(changedFiles(''), [])
 })
+
+test('a deleted file remains available as a file-level question', () => {
+  const removed = 'diff --git a/old.ts b/old.ts\n--- a/old.ts\n+++ /dev/null\n@@ -1 +0,0 @@\n-old()'
+  assert.deepEqual(changedFiles(removed), [{ file:'old.ts', lines:[] }])
+  assert.match(numberDiff(removed), /- old\(\)/)
+})

@@ -6,7 +6,7 @@
 // this module needs no network to test.
 import { changedFiles } from './diff'
 import { gatherRelated } from './related-code'
-import type { PrContext } from './types'
+import { Problem, type PrContext } from './types'
 
 export const MAX_DOC_CHARS = 6000
 export const MAX_DIFF_CHARS = 60000
@@ -23,6 +23,12 @@ type PullRequest = {
   links?: { html?: { href?: string } }
 }
 type Listing<T> = { values?: T[] }
+
+export function requireReadable(status: number) {
+  if (status === 401 || status === 403) throw new Problem('access')
+  if (status === 429) throw new Problem('rate_limit')
+  if (status !== 200) throw new Problem('unavailable')
+}
 
 const enc = encodeURIComponent
 const encPath = (path: string) => path.split('/').map(enc).join('/')
@@ -62,9 +68,11 @@ export async function gatherContext(
     json<Listing<{ message: string }>>(get, `${base}/pullrequests/${enc(prId)}/commits?pagelen=20`),
     json<Listing<{ type: string; path: string }>>(get, `${base}/src/${ref}/docs/?max_depth=3&pagelen=50`),
   ])
-  const diff = diffRes.status === 200 ? diffRes.text.slice(0, MAX_DIFF_CHARS) : ''
+  requireReadable(diffRes.status)
+  const partial = diffRes.text.length > MAX_DIFF_CHARS
+  const diff = diffRes.text.slice(0, MAX_DIFF_CHARS)
   const [docs, related] = await Promise.all([readDocs(get, base, ref, folder), readRelated(get, base, pr, diff)])
-  return { ...about(pr), commits: values(commits).map((c) => c.message.trim()), diff, docs, related }
+  return { ...about(pr), partial, commits: values(commits).map((c) => c.message.trim()), diff, docs, related }
 }
 
 /** The root docs and a few Markdown files of docs/, skipping those that cannot be read. */

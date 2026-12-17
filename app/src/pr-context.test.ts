@@ -78,3 +78,16 @@ test('reads the existing code linked to the changed files, at the commit of the 
   const context = await gatherContext(get, { workspaceId: '{ws}', repoUuid: '{repo}', prId: 1 })
   assert.deepEqual(context.related, [{ path: 'src/b.ts', why: 'imported by src/a.ts', text: 'export const run = () => {}' }])
 })
+
+const where = {workspaceId:'ws',repoUuid:'repo',prId:1}
+test('distinguishes unavailable diffs from an empty change', async () => {
+  for (const [status, code] of [[403,'access'],[429,'rate_limit'],[500,'unavailable']] as const) {
+    const get = async (path: string) => path.endsWith('/diff') ? { status, text: '' } : { status: 200, text: '{}' }
+    await assert.rejects(gatherContext(get, where), { code })
+  }
+})
+
+test('labels a partial diff', async () => {
+  const get = async (path: string) => ({ status: 200, text: path.endsWith('/diff') ? 'x'.repeat(62000) : '{}' })
+  assert.equal((await gatherContext(get, where)).partial, true)
+})

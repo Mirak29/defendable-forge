@@ -44,9 +44,9 @@ function biasTowards(rec: Recognition, terms: string[]) {
 type VoiceLike = Pick<SpeechSynthesisVoice, 'name' | 'lang' | 'localService'>
 
 let voices: VoiceLike[] = []
-const loadVoices = () => (voices = speechSynthesis.getVoices())
+const loadVoices = () => (voices = globalThis.speechSynthesis?.getVoices() ?? [])
 loadVoices()
-speechSynthesis.addEventListener?.('voiceschanged', loadVoices)
+globalThis.speechSynthesis?.addEventListener?.('voiceschanged', loadVoices)
 
 /**
  * The most natural English voice: Edge's neural voices, then Chrome's
@@ -71,6 +71,7 @@ export function pickVoice<V extends VoiceLike>(available: V[] = voices as V[]): 
 // Chrome stops long utterances and can drop an utterance it no longer
 // references: speak sentence by sentence and keep every utterance here.
 let queue: SpeechSynthesisUtterance[] = []
+let finishReading: (() => void) | undefined
 
 export function splitSentences(text: string): string[] {
   return text.match(/[^.!?…]+[.!?…]*\s*/g)?.map((s) => s.trim()).filter(Boolean) ?? []
@@ -81,7 +82,8 @@ export function splitSentences(text: string): string[] {
  * sentence is over, or as soon as speech is stopped.
  */
 export function speak(text: string): Promise<void> {
-  speechSynthesis.cancel()
+  if (!globalThis.speechSynthesis) return Promise.resolve()
+  stopSpeaking()
   const voice = pickVoice() as SpeechSynthesisVoice | null
   queue = splitSentences(text).map((sentence) => {
     const utterance = new SpeechSynthesisUtterance(sentence)
@@ -92,6 +94,7 @@ export function speak(text: string): Promise<void> {
   const mine = queue
   if (!mine.length) return Promise.resolve()
   const done = new Promise<void>((resolve) => {
+    finishReading = resolve
     // One failed sentence never cuts the others: only all of them end the turn.
     let left = mine.length
     const over = () => {
@@ -109,11 +112,20 @@ export function speak(text: string): Promise<void> {
     speechSynthesis.resume()
   }, 10_000)
   mine.forEach((u) => speechSynthesis.speak(u))
-  return done.finally(() => clearInterval(keepAlive))
+  return done.finally(() => {
+    clearInterval(keepAlive)
+    if (queue === mine) {
+      queue = []
+      finishReading = undefined
+    }
+  })
 }
 
 export const stopSpeaking = () => {
-  speechSynthesis.cancel()
+  // Some engines cancel silently. Release the outstanding promise and timer.
+  finishReading?.()
+  finishReading = undefined
+  globalThis.speechSynthesis?.cancel()
   queue = []
 }
 
@@ -130,6 +142,25 @@ function readResults(event: RecognitionEvent): { settled: string; interim: strin
     else interim += result[0].transcript
   }
   return { settled, interim }
+}
+
+function skipRecognitionError(code: string) {
+  if (code === 'phrases-not-supported') {
+    biasing = false
+    return true
+  }
+  // stop() already ignores our own aborts. An external abort must pause
+  // recognition until the user explicitly chooses to restart it.
+  return code === 'no-speech'
+}
+
+function beginRecognition(current: Recognition) {
+  try {
+    current.start()
+  } catch {
+    // Wait until the caller has received the listener before reporting failure.
+    queueMicrotask(() => current.onerror?.({ error: 'service-not-allowed' }))
+  }
 }
 
 /**
@@ -155,25 +186,23 @@ export function listen(
     current.continuous = false
     current.interimResults = true
     biasTowards(current, vocabulary)
+    const live = () => active && rec === current
     current.onresult = (event) => {
+      if (!live()) return
       const { settled, interim } = readResults(event)
       finished = `${finished} ${settled}`.trim()
       onText(`${finished} ${interim}`.trim())
     }
     current.onerror = (event) => {
-      if (event.error === 'no-speech' || event.error === 'aborted') return
-      // This browser does not bias online recognition: listen without it.
-      if (event.error === 'phrases-not-supported') {
-        biasing = false
-        return
-      }
+      if (!live()) return
+      if (skipRecognitionError(event.error)) return
       active = false
       onError(event.error)
     }
     current.onend = () => {
-      if (active) startPhrase()
+      if (live()) startPhrase()
     }
-    current.start()
+    beginRecognition(current)
   }
 
   startPhrase()

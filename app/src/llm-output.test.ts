@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { toolArguments, checkPlan, checkMove, checkSummary, checkHeard, isCompound } from './llm-output'
+import { toolArguments, checkPlan, checkMove, checkSummary, isCompound } from './llm-output'
 
 const files = [{ file: 'src/payments/webhook.ts', lines: [9, 20, 21] }]
 
@@ -17,12 +17,13 @@ test('a response without the tool call is an error', () => {
   assert.throws(() => toolArguments({ choices: [{ message: { content: [] } }] }, 'plan_questions'), /plan_questions/)
 })
 
-test('a plan keeps 3 to 10 questions on changed files, with their own ids', () => {
+test('a plan keeps 1 to 8 questions on changed files, with their own ids', () => {
   const q = (n: number, file = 'src/payments/webhook.ts') => ({ topic: `t${n}`, file, line: 20, question: `Q${n}?` })
   const plan = checkPlan({ what_if: Array.from({ length: 11 }, (_, i) => q(i + 1)) }, files)
-  assert.equal(plan.length, 10)
-  assert.deepEqual(plan.map((p) => p.id), ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9', 'q10'])
-  assert.throws(() => checkPlan({ what_if: [q(1), q(2)] }, files), /at least 3/)
+  assert.equal(plan.length, 8)
+  assert.deepEqual(plan.map((p) => p.id), ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8'])
+  assert.equal(checkPlan({ opener: q(1) }, files).length, 1)
+  assert.throws(() => checkPlan({}, files), /at least 1/)
 })
 
 test('a question on a file outside the diff is dropped, a wrong line is cleared', () => {
@@ -38,20 +39,6 @@ test('a question on a file outside the diff is dropped, a wrong line is cleared'
     files,
   )
   assert.deepEqual(plan.map((p) => [p.topic, p.line]), [['a', null], ['c', 9], ['d', 21]])
-})
-
-test('the corrected answer replaces the transcript when it only fixes words', () => {
-  const raw = 'let me try to turn it down with hook second step'
-  assert.equal(checkHeard(raw, 'The retry runs in the webhook, so it can take seconds.'), 'The retry runs in the webhook, so it can take seconds.')
-})
-
-test('a correction that adds or drops much is refused: the transcript stays', () => {
-  const raw = 'the retry is in the webhook'
-  assert.equal(checkHeard(raw, ''), raw)
-  assert.equal(checkHeard(raw, 42), raw)
-  assert.equal(checkHeard(raw, 'retry'), raw)
-  const padded = `${raw} ${'and also it handles every duplicate with an idempotency key stored in the database '.repeat(2)}`
-  assert.equal(checkHeard(raw, padded), raw)
 })
 
 test('a developer still mid-thought means waiting, unless waiting is no longer allowed', () => {
@@ -106,10 +93,35 @@ test('a plan opens with the easy question, then takes turns: code around, a choi
   ])
 })
 
-test('a question asking two things is dropped, as long as 3 questions remain', () => {
+test('a question asking two things is dropped, when single questions remain', () => {
   const q = (question: string) => ({ topic: question, file: 'src/payments/webhook.ts', line: 20, question })
   const two = 'How is it computed, and what does it give?'
   const kept = checkPlan({ what_if: [q('A?'), q(two), q('B?'), q('C?')] }, files)
   assert.deepEqual(kept.map((p) => [p.id, p.question]), [['q1', 'A?'], ['q2', 'B?'], ['q3', 'C?']])
-  assert.equal(checkPlan({ what_if: [q('A?'), q(two), q('B?')] }, files).length, 3)
+  assert.equal(checkPlan({ what_if: [q('A?'), q(two), q('B?')] }, files).length, 2)
+})
+
+test('a request for help gets an explanation rather than another question', () => {
+  assert.deepEqual(checkMove({ assessment: 'unsure', decision: 'follow_up', evidence: 'The call waits.' }),
+    { decision: 'next', assisted: true, reaction: 'The call waits.' })
+})
+
+test('judgements are not used as acknowledgements', () => {
+  assert.deepEqual(checkMove({decision: 'next', reaction: "Thanks, that's clear."}), {decision: 'next', reaction: ''})
+})
+
+test('quotes must match the developer on the same question', () => {
+  const question = { id: 'q1', topic: 'risk', file: 'a.ts', line: 1, question: 'Why?' }
+  const turns = [{ role: 'dev' as const, at: 0, text: 'This is not safe.', questionId: 'q1' }]
+  const quoted = (quote: string) => checkSummary({ items: [{ questionId: 'q1', quote }] }, [question], turns).items[0]?.quote
+  assert.equal(quoted('This is safe.'), '')
+  assert.equal(quoted('This is not safe.'), 'This is not safe.')
+})
+test('private reading suggestions require an exact nontrivial match in repository docs', () => {
+  const plan = [{ id: 'q1', topic: 'timeouts', file: 'a', line: 1, question: 'Why?' }]
+  const docs = [{ path: 'README.md', text: 'Webhooks must respond within five seconds.' }]
+  const check = (excerpt: string) => checkSummary({items:[{ questionId:'q1', excerpt }]}, plan, [], docs).items[0]?.reading
+  assert.deepEqual(check(docs[0]!.text), { path: 'README.md', excerpt: docs[0]!.text })
+  assert.equal(check('The timeout is five minutes.'), undefined)
+  assert.equal(check(''), undefined)
 })

@@ -7,6 +7,7 @@
   "include": [
     "src",
     "static/*.ts",
-    "static/*.tsx"
+    "static/*.tsx",
+    "dev/gallery.tsx"
   ]
 }

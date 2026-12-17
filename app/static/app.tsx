@@ -1,11 +1,13 @@
 // The explain-back panel: the conversation (interview.ts) given Forge and the
 // browser's voice, drawn state by state (views.tsx).
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import Button from '@atlaskit/button/new'
 import { invoke, router } from '@forge/bridge'
 import { canListen, listen, speak, stopSpeaking } from './voice'
+import { Tour } from './insights'
 import { COPY, micProblemOf, shortcutKey } from './copy'
 import { Interview, type Deps, type InterviewState, type VoiceState } from './interview'
-import { Conversation, Intro, Loading, Notice, Panel, ProblemNotice, SummaryView, Writing, type Copy } from './views'
+import { ConfirmStartOver, Conversation, Intro, Loading, Notice, Panel, ProblemNotice, SummaryView, Writing, type Copy } from './views'
 import type { Reply, SessionView } from '../src/types'
 
 const SHORTCUT = shortcutKey(navigator.platform)
@@ -17,11 +19,16 @@ async function askForMicrophone(): Promise<string | null> {
     return null
   } catch (error) {
     const name = error instanceof DOMException ? error.name : ''
-    return name === 'NotFoundError' ? 'audio-capture' : name === 'NotAllowedError' ? 'not-allowed' : null
+    return name === 'NotFoundError' ? 'audio-capture' : name === 'NotAllowedError' ? 'not-allowed' : 'unavailable'
   }
 }
 
 const BROWSER: Deps = {
+  drafts: {
+    get: key => sessionStorage.getItem(key),
+    set: (key, text) => sessionStorage.setItem(key, text),
+    delete: key => sessionStorage.removeItem(key),
+  },
   ask: (resolver, payload) => (invoke(resolver, payload) as Promise<Reply>).catch((): Reply => ({ problem: 'unexpected' })),
   canListen,
   listen,
@@ -42,63 +49,157 @@ export function App() {
     return () => interview.dispose()
   }, [interview])
 
+  const welcome = !state.session && !state.review && !state.busy && !state.failure
+  useEffect(() => {
+    if (welcome) void interview.preview()
+  }, [welcome, interview])
+
+  const reviewing = Boolean(state.review)
+  useEffect(() => {
+    if (!reviewing) return
+    const refresh = () => {
+      if (document.visibilityState === 'visible') void interview.refreshReview()
+    }
+    const timer = setInterval(refresh, 15_000)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [interview, reviewing])
+
   const t = COPY
   const confirm = () => {
     setConfirming(false)
     void interview.startOver()
   }
-  const startOver = { confirming, onStartOver: () => setConfirming(true), onConfirm: confirm, onCancel: () => setConfirming(false) }
+  const startOver = { confirming, onStartOver: () => { interview.pause(); setConfirming(true) }, onConfirm: confirm, onCancel: () => setConfirming(false) }
   const problem = state.failure && (
-    <ProblemNotice t={t} code={state.failure.code} onRetry={state.failure.retry} onStartOver={confirm} />
+    <ProblemNotice t={t} code={state.failure.code} onRetry={state.failure.retry} onStartOver={startOver.onStartOver} />
   )
   return (
-    <Panel>
+    <Tour panel>{open => <Panel>
+      <SessionNotices state={state} interview={interview} t={t} />
       <Screen interview={interview} state={state} t={t} problem={problem} startOver={startOver} />
-    </Panel>
+      <SampleEntry state={state} confirming={confirming} start={() => open('sample')} />
+    </Panel>}</Tour>
   )
+}
+
+// Keep active answers, voice controls and destructive confirmations in view.
+function SampleEntry({ state, confirming, start }: { state: InterviewState; confirming: boolean; start: () => void }) {
+  if (confirming || state.busy || (state.session && !state.session.summary)) return null
+  return <div className="def-row def-try">
+    {state.review && <span>Only the author can explore this change. Try a private example instead.</span>}
+    <Button appearance={state.review ? 'primary' : 'subtle'} onClick={start}>Try a sample PR</Button>
+  </div>
+}
+
+function SessionNotices({ state, interview, t }: Pick<ScreenProps, 'state' | 'interview' | 't'>) {
+  const { session, displaced } = state
+  const stop = { label: t.share.stop, onClick: () => void interview.share(false) }
+  return (
+    <>
+      {session?.partial && <Notice appearance="warning" message={t.partial} />}
+      {session?.outdated && <Notice appearance="warning" message={t.problems.outdated} action={session.shared ? stop : undefined} />}
+      {displaced && <Notice appearance="warning" message={{ title: t.unsent, body: displaced }} />}
+    </>
+  )
+}
+
+function Reviewer({ badge, t }: { badge: SessionView['badge']; t: Copy }) {
+  const message = badge ? { title: badge.name, body: badge.message } : t.noBadge
+  return <Notice appearance="information" message={message} />
 }
 
 /** The panel for where the conversation stands. */
 function Screen({ interview, state, t, problem, startOver }: ScreenProps) {
   const { session } = state
   if (state.busy === 'load') return <Loading label={t.loading} />
+  if (state.review) return problem || <Reviewer badge={state.review.badge} t={t} />
   if (!session) {
-    const start = () => void interview.start()
+    if (problem) return problem
+    const start = (typed: boolean) => void interview.start(typed)
+    return <Intro previewing={state.previewing} preview={state.preview} onOpen={url => void router.open(url)} t={t} canListen={canListen} preparing={state.busy === 'plan'} onStart={start} />
+  }
+  return <Author interview={interview} state={state} t={t} problem={problem} startOver={startOver} session={session} />
+}
+
+type AuthorProps = ScreenProps & { session: SessionView }
+
+function teamAction(session: SessionView, interview: Interview) {
+  if (session.outdated && !session.contribution) return
+  return (requests: import('../src/learning/taxonomy').Requests | null) => void interview.contribute(requests)
+}
+
+function Author({ interview, state, t, problem, startOver, session }: AuthorProps) {
+  const heading = useRef<HTMLHeadingElement>(null)
+  const previous = useRef(session.status)
+  useEffect(() => {
+    const finished = previous.current !== session.status && session.status === 'done'
+    previous.current = session.status
+    if (finished) heading.current?.focus({ preventScroll: true })
+  }, [session.status])
+  if (session.summary) {
     return (
-      <>
-        <Intro t={t} canListen={canListen} preparing={state.busy === 'plan'} onStart={start} />
-        {problem}
-      </>
+      <SummaryView
+        heading={heading}
+        problem={problem}
+        t={t}
+        retentionDays={session.retentionDays}
+        signals={session.signals}
+        contribution={session.contribution}
+        onContribute={teamAction(session, interview)}
+        summary={session.summary}
+        onFeedback={session.outdated ? undefined : update => void interview.feedback(update)}
+        saving={state.busy === 'share'}
+        prUrl={session.prUrl}
+        share={session.badge && { badge: session.badge, shared: session.shared, busy: state.busy === 'share', onChange: (on) => void interview.share(on) }}
+        onOpen={url => void router.navigate(url)}
+        {...startOver}
+      />
     )
   }
-  if (session.status === 'done' && session.summary) {
-    return (
-      <>
-        <SummaryView t={t} summary={session.summary} prUrl={session.prUrl}
-          share={session.badge && { badge: session.badge, shared: session.shared, busy: state.busy === 'share', onChange: (on) => void interview.share(on) }}
-          onOpen={(url) => void router.navigate(url)} {...startOver} />
-        {problem}
-      </>
-    )
-  }
-  if (session.status !== 'asking') return problem ?? <Writing t={t} />
+  if (session.outdated) return <EarlierCommit startOver={startOver} t={t} draft={state.draft} />
+  if (session.status !== 'asking') return <PreparingSummary t={t} problem={problem} startOver={startOver} />
   return <Talking interview={interview} state={state} session={session} t={t} problem={problem} startOver={startOver} />
 }
 
-function Talking({ interview, state, session, t, problem, startOver }: ScreenProps & { session: SessionView }) {
+function EarlierCommit({ startOver, t, draft }: Pick<ScreenProps, 'startOver' | 't'> & { draft: string }) {
+  if (startOver.confirming) return <ConfirmStartOver t={t} message={t.confirmConversation} {...startOver} />
+  return <>
+    {draft && <Notice appearance="information" message={{ title: t.unsent, body: draft }} />}
+    <Button onClick={startOver.onStartOver}>{t.startOver}</Button>
+  </>
+}
+
+function PreparingSummary({ startOver, t, problem }: Pick<ScreenProps, 'startOver' | 't' | 'problem'>) {
+  if (startOver.confirming) return <ConfirmStartOver t={t} message={t.confirmConversation} {...startOver} />
+  return problem ?? <Writing t={t} />
+}
+
+function Talking({ interview, state, session, t, problem, startOver }: AuthorProps) {
   const last = session.turns.at(-1)
   const thinking = state.busy === 'think' || state.busy === 'commit'
   return (
     <Conversation
       t={t}
-      progress={t.progress(session.asked, session.total)}
+      asked={session.asked}
+      total={session.total}
+      followUp={session.followUp}
+      location={session.location}
+      prUrl={session.prUrl}
+      onOpen={url => {
+        interview.pause()
+        void router.open(url).catch(() => router.navigate(url))
+      }}
       voice={state.voice}
       thinking={thinking}
       lead={last?.lead}
       question={last?.text ?? ''}
       draft={state.draft}
-      help={helpText(t, { thinking, voice: state.voice, silent: state.silent, typed: Boolean(state.draft.trim()), blocked: state.blocked })}
-      canListen={canListen}
+      help={helpText(t, { thinking, voice: state.voice, silent: state.silent, typed: Boolean(state.draft.trim()), blocked: state.blocked || Boolean(session.typed) })}
+      canListen={canListen && !session.typed}
       blocked={state.blocked}
       notice={
         <>
@@ -107,6 +208,10 @@ function Talking({ interview, state, session, t, problem, startOver }: ScreenPro
         </>
       }
       onDraft={(value) => interview.type(value)}
+      hint={session.hint}
+      onHint={() => interview.revealHint()}
+      onSkip={() => void interview.action('skip')}
+      onFinish={session.turns.some(t => t.role === 'dev') ? () => void interview.action('finish') : undefined}
       onSend={() => void interview.send()}
       onPause={() => interview.pause()}
       onResume={() => interview.resume()}

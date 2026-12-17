@@ -1,12 +1,9 @@
-// What the Defendable merge check tells reviewers. It never blocks a merge
-// (the check is not required), and it says nothing until the author shares
-// their result: then only that they explained this commit and which points
-// they marked to revisit, never their answers or the notes.
+// Only these fields may leave the author’s private session.
 import type { BadgePreview, Session, SummaryItem } from './types'
 
 export type Badge = { success: boolean; message: string }
 
-/** The merge check's name in Bitbucket; manifest.yml must say the same. */
+/** The label used for both preview and reviewer views. */
 export const CHECK_NAME = 'Explained by the author'
 
 /** How many points to revisit the message names before "and N more". */
@@ -26,16 +23,36 @@ function whereToLook(items: SummaryItem[]): string {
   return `Worth a look: ${named.join(', ')}${more > 0 ? `, and ${more} more` : ''}.`
 }
 
-/** The check's answer for the author's session and the pull request's current commit. */
+function describe(session: Session, items: SummaryItem[], head: string) {
+  // Keep the exact disclosure of pre-reflection badges. Their authors never
+  // consented to publishing additional topics when the format changed.
+  if (session.badgeVersion === 2) {
+    const topics = items.filter(i => i.status !== 'not_discussed')
+      .map(i => `${i.topic} (${place(i)})`)
+    return [`Commit ${head.slice(0, 7)}.`, session.partial ? 'Partial diff.' : '',
+      `Topics explored: ${topics.join(', ')}.`].filter(Boolean).join(' ')
+  }
+  const skipped = items.filter(i => i.status === 'not_discussed').length
+  return [
+    `Explained on commit ${head.slice(0, 7)}.`,
+    session.partial ? 'Partial diff.' : '',
+    skipped ? `${skipped} not discussed.` : '',
+    whereToLook(items),
+  ].filter(Boolean).join(' ')
+}
+
+/** A badge is meaningful only for the verified head and a discussed topic. */
 export function badgeOf(session: Session | null | undefined, headCommit: string | null): Badge {
   if (!session?.shared || session.status !== 'done' || !session.summary) return { success: false, message: NOT_YET }
   if (session.headCommit !== headCommit) return { success: false, message: EARLIER }
-  const explained = headCommit ? `Explained on commit ${headCommit.slice(0, 7)}.` : 'Explained.'
-  return { success: true, message: `${explained} ${whereToLook(session.summary.items)}` }
+  const items = session.summary.items.filter(i => !i.disputed)
+  if (!headCommit || !items.some(item => item.status !== 'not_discussed')) return { success: false, message: NOT_YET }
+  return { success: true, message: describe(session, items, headCommit) }
 }
 
 /** What reviewers would see if the author shared this result now; null until there is a result. */
 export function previewOf(session: Session): BadgePreview | null {
   if (session.status !== 'done' || !session.summary) return null
-  return { name: CHECK_NAME, message: badgeOf({ ...session, shared: true }, session.headCommit).message }
+  const badge = badgeOf({ ...session, shared: true }, session.headCommit)
+  return badge.success ? { name: session.badgeVersion === 2 ? 'Review insights' : CHECK_NAME, message: badge.message } : null
 }

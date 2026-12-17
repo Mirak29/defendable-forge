@@ -1,0 +1,39 @@
+.def-insights { container-type: inline-size; box-sizing: border-box; width: 100%; }
+.def-kickoff, .def-sample {
+  padding: clamp(12px, 4cqi, 24px);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-large);
+  color: var(--ds-text);
+}
+.def-kickoff { background: var(--ds-background-brand-subtlest); border-color: var(--ds-border-brand); }
+.def-kickoff strong { color: var(--ds-text-brand); }
+.def-panel .def-kickoff h2, .def-panel .def-sample h2 { font: var(--ds-font-heading-medium); margin: 0; }
+.def-panel .def-sample h3 { font: var(--ds-font-heading-small); margin: 0; }
+.def-code, .def-trace { padding: 12px; border-radius: var(--ds-radius-medium); background: var(--ds-background-neutral); }
+.def-code { display: grid; gap: 4px; font: var(--ds-font-body); }
+.def-code strong { margin-bottom: 4px; }
+.def-panel .def-code code { background: var(--ds-background-success); color: var(--ds-text-success); padding: 4px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.def-trace { display: grid; gap: 10px; }
+.def-trace input { max-width: 120px; accent-color: var(--ds-background-brand-bold); cursor: pointer; }
+.def-track { display: flex; position: relative; background: var(--ds-border); height: 12px; border-radius: 3px; }
+.def-track i { background: var(--ds-background-brand-bold); box-sizing: border-box; border-right: 1px solid var(--ds-surface); border-radius: 2px; }
+.def-track b { position: absolute; height: 22px; top: -5px; width: 3px; background: var(--ds-background-danger-bold); box-shadow: 0 0 0 1px var(--ds-surface); }
+.def-deadline { color: var(--ds-text-danger); }
+.def-trace output { font-weight: 600; font-variant-numeric: tabular-nums; }
+.def-sample [role="status"]:empty { display: none; }
+.def-sample details summary { font: var(--ds-font-body); color: var(--ds-link); }
+
+.def-choices { display: grid; gap: 16px; }
+.def-real { padding: clamp(12px, 4cqi, 24px); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-large); }
+.def-panel .def-real h2 { margin: 0; }
+.def-team-intro p { margin-bottom: 8px; }
+.def-panel.def-embedded { padding: 0; margin: 0; }
+@container (min-width: 630px) {
+  .def-choices { grid-template-columns: 1.1fr 1fr; }
+}
+@container (max-width: 420px) {
+  .def-action { grid-template-columns: minmax(0,1fr); gap: 8px; }
+  .def-demo { padding: 12px; }
+}
+.def-try { border-top: 1px solid var(--ds-border); padding-top: 12px; }
+.def-try span { flex: 1 1 230px; }

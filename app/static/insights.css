@@ -1,0 +1,31 @@
+.def-insights { max-width: 880px; padding: clamp(8px, 4%, 32px); margin: auto; }
+.def-insights h1 { font: var(--ds-font-heading-xlarge); margin: 8px 0; }
+.def-insights h2 { font: var(--ds-font-heading-medium); margin: 0 0 12px; }
+.def-insights h3 { font: var(--ds-font-heading-small); }
+.def-insights summary { font: var(--ds-font-body-small); color: var(--ds-text-subtle); width: fit-content; padding: 4px 0; }
+.def-insights .def-method { border-top: 1px solid var(--ds-border); padding-top: 12px; color: var(--ds-text-subtle); }
+.def-method summary { font: var(--ds-font-body); }
+.def-demo { background: var(--ds-background-neutral); border-radius: var(--ds-radius-large); padding: 20px; }
+.def-action { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; border: 1px solid var(--ds-border); padding: 16px; border-radius: var(--ds-radius-large); }
+.def-action + .def-action { margin-top: 12px; }
+.def-topic { padding: 8px 0; }
+.def-symbol { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: var(--ds-radius-medium); color: var(--ds-icon-brand); background: var(--ds-background-brand-subtlest); }
+.def-doc { color: var(--ds-icon-discovery); background: var(--ds-background-discovery); }
+@media (max-width: 460px) { .def-action { grid-template-columns: minmax(0, 1fr); gap: 8px; } }
+.def-handoff { border-top: 1px solid var(--ds-border); padding-top: 6px; }
+.def-handoff label { display: grid; gap: 4px; font: var(--ds-font-body-small); }
+.def-handoff summary { color: var(--ds-link); }
+.def-handoff input, .def-handoff select, .def-insights textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  padding: 12px;
+  font: var(--ds-font-body);
+  border: 1px solid var(--ds-border-input);
+  border-radius: var(--ds-radius-medium);
+  color: var(--ds-text);
+  background: var(--ds-background-input);
+}
+
+.def-periods { display: flex; gap: 8px; list-style: none; margin: 6px 0 0; padding: 0; flex-wrap: wrap; }
+.def-periods li { flex: 1 1 140px; margin: 0; padding: 10px; background: var(--ds-background-neutral); border-radius: var(--ds-radius-medium); }

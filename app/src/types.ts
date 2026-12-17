@@ -1,10 +1,13 @@
 // The shapes shared by the server and the panel.
 
+export const MAX_ANSWER_CHARS = 4000
+
 /** A changed file of the pull request and the new-file lines it adds. */
 export type ChangedFile = { file: string; lines: number[] }
 
 /** Everything the interviewer reads about one pull request. */
 export type PrContext = {
+  partial?: boolean
   title: string
   description: string
   headCommit: string | null
@@ -25,6 +28,10 @@ export type QuestionKind = 'opener' | 'around' | 'choice' | 'what_if'
 
 /** One planned question, tied to a place in the diff. */
 export type PlanQuestion = {
+  concept?: import('./learning/taxonomy').Concept
+  assisted?: boolean
+  hinted?: boolean
+  hint?: string
   id: string
   /** absent from plans made before kinds existed */
   kind?: QuestionKind
@@ -48,11 +55,16 @@ export type Turn = {
 export type Move =
   | { decision: 'wait' }
   | { decision: 'follow_up'; text: string }
-  | { decision: 'next'; reaction: string }
+  | { decision: 'next'; reaction: string; assisted?: boolean }
 
 export type Status = 'clear' | 'recheck' | 'not_discussed'
 
+export type Feedback = { useful: boolean } | { questionId: string; disputed: boolean }
+
 export type SummaryItem = {
+  reference?: string
+  disputed?: boolean
+  reading?: { path: string; excerpt: string }
   questionId: string
   topic: string
   file: string
@@ -62,9 +74,16 @@ export type SummaryItem = {
   quote: string
 }
 
-export type Summary = { overall: string; items: SummaryItem[] }
+export type Summary = { useful?: boolean; overall: string; items: SummaryItem[] }
 
 export type Session = {
+  conditions?: import('./learning/taxonomy').Conditions
+  contribution?: import('./learning/taxonomy').Receipt & { key: string }
+  badgeVersion?: 2
+  partial?: boolean
+  revision?: string
+  expiresAt?: number
+  typed?: boolean
   id: string
   accountId: string
   repoUuid: string
@@ -83,10 +102,10 @@ export type Session = {
   summary: Summary | null
   /**
    * A move prepared at a pause, applied by commit if nothing was said since.
-   * `answer` is the transcript the panel sent; `heard` the corrected answer kept.
+   * Preserve the exact submitted answer.
    */
-  pending?: { turns: number; answer: string; heard: string; move: Move }
-  /** the author chose to show reviewers the badge of the merge check (see badge.ts) */
+  pending?: { final?: boolean; turns: number; answer: string; move: Move }
+  /** the author chose to show reviewers their badge in the panel */
   shared?: boolean
   createdAt: number
   updatedAt: number
@@ -94,6 +113,16 @@ export type Session = {
 
 /** What the panel receives about a session. */
 export type SessionView = {
+  summaryRevision?: string
+  retentionDays?: number
+  contribution?: import('./learning/taxonomy').Receipt
+  signals?: import('./learning/taxonomy').Signal[]
+  hint?: string
+  location?: Pick<PlanQuestion, 'file' | 'line'>
+  followUp?: boolean
+  outdated?: boolean
+  partial?: boolean
+  typed?: boolean
   id: string
   status: Session['status']
   turns: Pick<Turn, 'role' | 'lead' | 'text'>[]
@@ -102,20 +131,20 @@ export type SessionView = {
   summary: Summary | null
   vocabulary: string[]
   prUrl: string | null
-  /** reviewers see the author's badge in the merge check */
+  /** reviewers see the author's badge in the panel */
   shared: boolean
   /** what reviewers see, or would see once shared; null until there is a summary */
   badge: BadgePreview | null
 }
 
-/** What reviewers see in the pull request: the merge check's name and its message. */
+/** What reviewers see in the pull request: the badge's name and its message. */
 export type BadgePreview = { name: string; message: string }
 
 /**
  * Why a request failed, as the panel explains it.
  * "unexpected" covers everything the person cannot act on.
  */
-export type ProblemCode = 'no_changes' | 'not_in_pr' | 'session_lost' | 'unexpected'
+export type ProblemCode = 'access' | 'rate_limit' | 'unavailable' | 'unsupported' | 'too_long' | 'conflict' | 'outdated' | 'no_changes' | 'not_in_pr' | 'session_lost' | 'unexpected'
 
 /** A failure the person can understand and act on. */
 export class Problem extends Error {
@@ -125,7 +154,24 @@ export class Problem extends Error {
 }
 
 /** What every resolver answers the panel. */
-export type Reply = { session?: SessionView | null; problem?: ProblemCode; wait?: true; ready?: true; stale?: true }
+export type Reply = {
+  sampleNote?: string
+  pullRequests?: string
+  retentionDays?: number
+  group?: boolean
+  names?: string[]
+  resources?: import('./learning/actions').Resources
+  progress?: import('./learning/progress').Progress
+  insights?: import('./learning/aggregate').Insight[]
+  preview?: Pick<PlanQuestion, 'question' | 'file' | 'line'> & { prUrl: string | null }
+  review?: { badge: BadgePreview | null }
+  head?: string | null
+  session?: SessionView | null
+  problem?: ProblemCode
+  wait?: true
+  ready?: true
+  stale?: true
+}
 
 /** Where a request comes from, read from the trusted resolver context. */
 export type Where = { accountId: string; workspaceId: string; repoUuid: string; prId: number }

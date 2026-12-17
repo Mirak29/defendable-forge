@@ -26,7 +26,8 @@ export const joinAnswer = (before: string, after: string) => `${before.trim()} $
 
 /** 'check' (ask the model), 'final' (the answer is over) or null (keep listening). */
 export function pauseToCheck({ text, lastSpeechAt, now, waitingSince = null }: Pause): 'check' | 'final' | null {
-  if (words(text) < MIN_WORDS) return null
+  if (!text.trim()) return null
+  if (words(text) < MIN_WORDS) return now - lastSpeechAt >= MAX_WAIT_MS ? 'final' : null
   if (waitingSince !== null) return now - waitingSince >= MAX_WAIT_MS ? 'final' : null
   const needed = HESITATIONS.test(text.trim().replace(/[.,!?…]+$/, '')) ? HESITATION_PAUSE_MS : PAUSE_MS
   return now - lastSpeechAt >= needed ? 'check' : null

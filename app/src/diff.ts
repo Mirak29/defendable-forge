@@ -11,20 +11,26 @@ type Step =
   | { kind: 'removed'; file: string; text: string }
 
 function* walk(diff: string): Generator<Step> {
+  let previous: string | null = null
   let file: string | null = null
   let line = 0
   for (const raw of diff.split('\n')) {
     if (raw.startsWith('diff --git ')) {
+      previous = null
       file = null
       continue
     }
-    if (raw.startsWith('+++ ')) {
+    if (!file && raw.startsWith('--- a/')) {
+      previous = raw.slice(6).trim()
+      continue
+    }
+    if (!file && raw.startsWith('+++ ')) {
       const path = raw.slice(4).trim()
-      file = path === '/dev/null' ? null : path.replace(/^b\//, '')
+      file = path === '/dev/null' ? previous : path.replace(/^b\//, '')
       if (file) yield { kind: 'file', file }
       continue
     }
-    if (raw.startsWith('--- ') || raw.startsWith('index ') || !file) continue
+    if (!file) continue
     const hunk = raw.match(HUNK)
     if (hunk) {
       line = Number(hunk[1])

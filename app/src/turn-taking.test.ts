@@ -11,8 +11,10 @@ test('a short pause after a few words is worth asking whether the answer is over
 
 test('a word or two is not an answer yet', () => {
   const short = Array.from({ length: MIN_WORDS - 1 }, () => 'it').join(' ')
-  assert.equal(at(short, 60_000), null)
-  assert.equal(at('   it    retries   ', 60_000), null)
+  assert.equal(at(short, MAX_WAIT_MS - 1), null)
+  assert.equal(at('Not sure', MAX_WAIT_MS), 'final')
+  assert.equal(at('No', 60_000), 'final')
+  assert.equal(at('  ', 60_000), null)
 })
 
 test('ending on a hesitation needs a longer pause', () => {

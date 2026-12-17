@@ -25,7 +25,7 @@ Studied, then applied on 2026-12-09. Sources: atlassian.design (foundations, con
 
 ## 3. Writing rules (Atlassian content design)
 - Sentence case everywhere. No exclamation marks, neither on screen nor in what the voice reads. No "please", "sorry", "OK", "Success".
-- Buttons: imperative verb, 1 to 3 words, no article: Explain my changes, Send, Pause, Resume, Repeat, Start over, Try again. The button that starts the conversation says what will happen, not just "Start".
+- Buttons: imperative verb, 1 to 3 words, no article: Explain by voice, Explain by typing, Send, Pause, Resume, Repeat, Start over, Try again. The button that starts the conversation says what will happen, not just "Start".
 - Error messages: a 3 to 4 word title; a body of 1 to 2 sentences, what happened then what to do.
 - Practical tone: the person is in the middle of a code review, no winks.
 - Numbers: "Question 2 of 4", never "2/4".
@@ -42,30 +42,30 @@ Studied, then applied on 2026-12-09. Sources: atlassian.design (foundations, con
 | Element | Atlaskit component | Setting |
 |---|---|---|
 | Panel loading | `Spinner` | `size="small"`, accessible label "Loading" |
-| Welcome text | `Text` | `font.body`: what (some questions, out loud), how long (a few minutes), what you get (a private summary) |
-| Start | `Button` | `primary`, "Explain my changes", microphone icon when voice is available |
-| Long wait | `Spinner` + `Text` | "Reading your pull request…" / "Writing your summary…" + "This can take up to 30 seconds." |
+| Welcome text | `Text` | Three steps, an estimated duration and a private summary. A five-bar voice mark ties the screens together. |
+| Start | `Button` | Explain by voice requests the microphone. Explain by typing runs without speech. |
+| Long wait | `Spinner` + `Text` | Show what is loading and let the user return to the panel. |
 | Privacy | `Text` | `small`, `color.text.subtlest` |
-| Progress | AI icon + `Text` | `small`, `color.text.subtle`, "Question 2 of 4" |
-| Voice state | `Lozenge` right of the progress | Speaking `new` · Listening `inprogress` · Paused `default` · Thinking: `Spinner xsmall` + text. Always on the same line: nothing jumps |
+| Progress | AI icon + `Text` | A segmented strip and “Question 2 of 4” indicate the current topic. A follow-up keeps the same position. |
+| Voice state | `Lozenge` right of the progress | Speaking `new` · Listening `inprogress` · Paused `default` · Thinking: `Spinner xsmall` + text. The voice mark animates during speech and listening unless reduced motion is requested. It indicates state, not volume. |
 | Question | `Text` | the reaction or the welcome in `color.text.subtle`, then the question in `large` |
 | Answer | `Label` + `TextArea` + `HelperMessage` | `resize="smart"`, 3 lines, 240 px at most; the help says what the panel does and what the person can do; with the microphone refused, it asks to type |
-| Actions | `ButtonGroup` | Send · Pause or Resume · Repeat (`default`); **a single primary button**: Resume when nothing is written and the microphone is off, Send otherwise. Start over (`default`) on the right. No `subtle` buttons: without a hover they read as plain text |
+| Actions | Wrapping group | Send, Pause or Resume, Repeat, Start over. A blocked microphone leaves Send primary and Retry voice secondary. |
 | Confirmation | `Text` + inline `ButtonGroup` | "Start over? Your answers so far will be deleted." [Start over `danger`] [Cancel, focused] |
 | Microphone problem | `SectionMessage` `warning` | one message per cause (blocked, missing, network, language, other), each says what to do |
 | Server problem | `SectionMessage` | `error` for the unexpected, `warning` otherwise; Try again action, or Start over if the conversation expired |
-| Summary title | AI icon + `Heading` | `xsmall` as `h3`, then "Only you can see this. AI wrote it from your answers, so check it." |
-| Summary points | `ul` of cards | `color.border` border, `radius.large`; sorted Revisit, Not discussed, Clear |
-| Point status | `Lozenge` | Revisit `moved` · Not discussed `default` · Clear `success` |
-| Location | `Link` | opens the exact diff line (`<pr>/diff#L<file>T<line>`) through `router.navigate` |
+| Summary title | AI icon + `Heading` | Private status and counts by outcome. The title takes focus when the summary finishes. |
+| Summary points | `ul` of cards | `color.border` border, `radius.large`; Revisit and Not discussed stay visible. Understood is a native expandable section. |
+| Point status | `Lozenge` | Revisit `moved` · Not discussed `default` · Understood `success` |
+| Location | `Link` | opens the exact diff line (`<pr>/diff#L<file>T<line>`) through `router.navigate` in the summary. During a question, pause voice and use `router.open` to keep the interview available |
 | Quote | `Text` with a left border | `color.text.subtle`, typographic quotation marks |
-| Share | `Heading` + bordered `Box` + `Button` | under the summary, "Tell your reviewers (optional)": the badge word for word as reviewers see it (✓ check name, then its message), that answers and notes stay private, then "Show to reviewers" (`primary`), or "Stop showing" (`default`) once shared |
+| Share | `Text` + bordered `Box` + `Button` | Preview badge isolates the badge from the private summary. Back to summary restores the topic list. Show to reviewers publishes it in the panel. Stop sharing withdraws it. |
 
-**Merge check.** Sharing feeds a `bitbucket:mergeCheck` named "Explained by the author" (the name says what a ✓ means), to add as not required, so it never blocks. Shared and on the current commit, it passes with "Explained on commit …" and up to three points marked Revisit, by topic, file and line. Otherwise it fails with "Not explained yet" or "explained an earlier commit". An app cannot refresh a check: it runs on push and approval changes (not at merge, which would only list it twice), and a failed check can be re-run by hand, which is why the unshared state is a failure.
+**Reviewer panel.** A reviewer receives only the badge shared by the author for the current commit. A visible panel refreshes every 15 seconds. The optional merge check gives static directions because Bitbucket can cache its result after consent changes. Never include revocable information in a check.
 
 ## 5. Behaviours reviewed
-- The microphone is requested on the click on Explain my changes, not in the middle of the first question.
-- A refused microphone stops the listening for the next questions: the notice stays and the panel asks to type, until Resume.
+- The microphone is requested on the click on Explain by voice, not in the middle of the first question.
+- After microphone failure, the panel focuses the answer and stays silent until an explicit voice action.
 - A resumed conversation comes back paused: the browser requires a click before it may speak or listen.
 - Taking up the voice again keeps what was already said or typed; typing pauses the voice, nothing is sent without Send.
 - Repeat reads the question alone, without the welcome or the reaction.
