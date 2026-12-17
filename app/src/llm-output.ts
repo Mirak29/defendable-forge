@@ -82,11 +82,18 @@ function summaryStatus(value: unknown): Status {
   return STATUSES.find(s => s === value) ?? 'not_discussed'
 }
 
+// The transcript labels turns with ids such as q1; the developer only knows topics.
+function topicsFor(plan: PlanQuestion[]) {
+  const topics = new Map(plan.map(q => [q.id, q.topic]))
+  return (value: string) => value.replace(/\b[a-z]\d+\b/g, id => (topics.has(id) ? `“${topics.get(id)}”` : id))
+}
+
 /** One item per planned question, with a known status and its place in the code. */
 export function checkSummary(raw: unknown, plan: PlanQuestion[], turns: Turn[] = [], docs: PrContext['docs'] = []): Summary {
   const given = new Map(list(record(raw).items).map((i) => [i.questionId, i]))
+  const named = topicsFor(plan)
   return {
-    overall: text(record(raw).overall),
+    overall: named(text(record(raw).overall)),
     items: plan.map((q) => {
       const item = given.get(q.id) ?? {}
       const status = q.assisted ? 'not_discussed' : summaryStatus(item.status)
@@ -95,7 +102,7 @@ export function checkSummary(raw: unknown, plan: PlanQuestion[], turns: Turn[] =
       const excerpt = text(item.excerpt)
       const doc = excerpt.length >= 16 && excerpt.length <= 240 && docs.find(d => d.text.includes(excerpt))
       const source = doc ? { reading: { path: doc.path, excerpt } } : {}
-      return { ...source, questionId: q.id, topic: q.topic, file: q.file, line: q.line, status, note: text(item.note), quote: exact ? words : '' }
+      return { ...source, questionId: q.id, topic: q.topic, file: q.file, line: q.line, status, note: named(text(item.note)), quote: exact ? words : '' }
     }),
   }
 }

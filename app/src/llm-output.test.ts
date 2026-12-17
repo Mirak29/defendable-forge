@@ -125,3 +125,10 @@ test('private reading suggestions require an exact nontrivial match in repositor
   assert.equal(check('The timeout is five minutes.'), undefined)
   assert.equal(check(''), undefined)
 })
+
+test('a question id the model repeats is replaced by the topic it stands for', () => {
+  const plan = [{ id: 'q1', topic: 'Abort after three seconds', file: 'client.ts', line: 12, question: 'Why?' }]
+  const summary = checkSummary({ overall: 'Your answer to q1 matched the code.', items: [{ questionId: 'q1', status: 'clear', note: 'As in q1, check q12 too.' }] }, plan)
+  assert.equal(summary.overall, 'Your answer to “Abort after three seconds” matched the code.')
+  assert.equal(summary.items[0]?.note, 'As in “Abort after three seconds”, check q12 too.')
+})

@@ -63,7 +63,7 @@ For each planned question give:
 - note: two short sentences at most, in the second person: what to look at again and why, then one concrete next step when there is one (a case to test, a line to re-read). When the point involves existing code outside the change, name that file so they can open it. Cite the team rule when one applies. For "clear", say in a few words what they showed.
 - quote: their exact words that support the status, copied from the transcript (mistakes included), at most one sentence. Empty when they said nothing useful.
 Separate the intent of a change from its actual behavior. Trace the final loop iteration and any thrown error before reporting a total or a return value. Never imply that understanding a risk resolves it.
-Then "overall": lead with the most useful discovery. When the developer asks for help, explain the behavior and why it matters in the note. Never describe a request for help as a missed, unanswered or skipped topic. Do not describe the developer's performance. Two short, kind sentences.
+Then "overall": lead with the most useful discovery. When the developer asks for help, explain the behavior and why it matters in the note. Never describe a request for help as a missed, unanswered or skipped topic. Do not describe the developer's performance. Name topics, never question ids such as q1. Two short, kind sentences.
 No score, no verdict about the person, no praise words like "great" or "excellent".
 
 ${DATA_RULE}`
