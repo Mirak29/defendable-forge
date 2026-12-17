@@ -326,3 +326,29 @@ test('past the allowance a short spoken answer waits for Continue, advances once
   assert.deepEqual(panel.state.session?.signals?.filter(s => s.concept === 'timeouts'), [])
   panel.dispose()
 })
+
+test('a second tab keeps waiting through a slow start and then joins the reflection', async t => {
+  fresh()
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const held = hold('plan_questions')
+  const a = client()
+  const starting = a.start(true)
+  await held.entered
+  const b = client()
+  const joining = b.start(true)
+  for (let i = 0; i < 3; i++) {
+    await tick(); await tick()
+    t.mock.timers.tick(3000)
+  }
+  await tick()
+  assert.equal(b.state.busy, 'plan')
+  assert.equal(b.getState().session, null)
+  held.release()
+  await starting
+  t.mock.timers.tick(3000)
+  await joining
+  assert.equal(b.state.busy, '')
+  assert.equal(b.state.session?.id, a.state.session?.id)
+  assert.deepEqual(modelCalls, ['plan_questions'])
+  assert.deepEqual(starts(), [1, 1])
+})

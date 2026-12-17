@@ -179,16 +179,24 @@ export class Interview {
     this.set({ busy: 'plan', failure: null, mic: null })
     const { deps } = this
     const [result, mic] = await Promise.all([
-      deps.ask('session:start', { typed }),
+      this.requestStart(typed),
       // Asked as soon as they choose to talk, not in the middle of the first question.
       !typed && deps.canListen ? microphone(deps) : null,
     ])
     if (result.problem) return this.fail(result.problem, () => void this.start(typed))
-    if (result.working) return this.readAgain()
     this.spokenTurns = 0
     this.summaryAsked = null
     this.set({ busy: '', mic, blocked: mic !== null })
     this.adopt(result.session ?? null)
+  }
+
+  // While another tab starts this reflection, ask again: the server returns
+  // it once it exists, without charging, and nothing falls back to the welcome.
+  private async requestStart(typed: boolean): Promise<Reply> {
+    const result = await this.deps.ask('session:start', { typed })
+    if (!result.working || this.disposed) return result
+    await new Promise(resolve => (this.retry = setTimeout(resolve, READ_AGAIN_MS)))
+    return this.requestStart(typed)
   }
 
   /** Listening again after a pause; what was said or typed so far is kept. */
