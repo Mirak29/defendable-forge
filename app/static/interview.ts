@@ -44,6 +44,8 @@ export type Deps = {
 /** After this long without a word, the panel reassures and says how to move on. */
 const SILENCE_HINT_MS = 20_000
 const CHECK_EVERY_MS = 250
+/** How long a tab waits before reading again what another tab is writing. */
+const READ_AGAIN_MS = 3000
 
 // Some browsers leave the permission promise pending until the user decides.
 // Keep the original request alive only so its tracks can be stopped on grant.
@@ -73,6 +75,8 @@ export class Interview {
   private spokenTurns = 0
   private speechRun = 0
   private summaryAsked: string | null = null
+  /** another tab is doing paid work: read again after this */
+  private retry: ReturnType<typeof setTimeout> | undefined
 
   constructor(private readonly deps: Deps) {
     this.state = { session: null, busy: 'load', voice: 'idle', draft: '', failure: null, mic: null, blocked: false, silent: false }
@@ -124,6 +128,7 @@ export class Interview {
 
   /** Where the conversation stands when the panel opens. */
   async load() {
+    clearTimeout(this.retry)
     this.set({ busy: 'load', failure: null })
     const result = await this.deps.ask('session:get')
     if (result.problem) return this.fail(result.problem, () => void this.load())
@@ -279,6 +284,7 @@ export class Interview {
   /** When the panel goes away. */
   dispose() {
     this.disposed = true
+    clearTimeout(this.retry)
     this.quiet()
   }
 
@@ -293,6 +299,14 @@ export class Interview {
     }
   }
 
+  // Another tab is paying for this work: show its result once it is saved.
+  private readAgain() {
+    this.retry = setTimeout(() => {
+      this.summaryAsked = null
+      if (!this.disposed) void this.load()
+    }, READ_AGAIN_MS)
+  }
+
   private readTurn(session: SessionView) {
     this.spokenTurns = session.turns.length
     const last = session.turns.at(-1)
@@ -304,6 +318,7 @@ export class Interview {
     this.set({ busy: 'summary', failure: null })
     const result = await this.deps.ask('session:summarize', this.cursor())
     if (result.problem) return this.fail(result.problem, () => void this.summarize())
+    if (result.working) return this.readAgain()
     this.set({ busy: '' })
     this.adopt(result.session ?? null)
   }

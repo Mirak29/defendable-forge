@@ -74,7 +74,8 @@ export type SummaryItem = {
   quote: string
 }
 
-export type Summary = { useful?: boolean; overall: string; items: SummaryItem[] }
+/** unassessed: written without AI after the model failed; private only, never shared or counted for the team */
+export type Summary = { useful?: boolean; unassessed?: true; overall: string; items: SummaryItem[] }
 
 export type Session = {
   conditions?: import('./learning/taxonomy').Conditions
@@ -104,6 +105,10 @@ export type Session = {
   calls?: number
   /** model calls allowed while answering, set at the start from the plan length */
   budget?: number
+  /** summary attempts made, counted apart from the answering allowance */
+  summaryAttempts?: number
+  /** a summary is being written until then; a second tab waits instead of paying again */
+  workingUntil?: number
   /**
    * A move prepared at a pause, applied by commit if nothing was said since.
    * Preserve the exact submitted answer.
@@ -173,6 +178,8 @@ export type Reply = {
   problem?: ProblemCode
   wait?: true
   ready?: true
+  /** another tab is doing this paid work: read the result again shortly */
+  working?: true
   stale?: true
 }
 

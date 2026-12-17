@@ -474,7 +474,7 @@ function SummaryHeader({ t, summary, heading }: Pick<SummaryProps, 't' | 'summar
           <Text color="color.text.subtle">{t.topicCount(summary.items.length)}</Text>
         </div>
       </div>
-      {summary.overall && !summary.items.some(i => i.disputed || i.status === 'not_discussed') && <Text as="p">{formatCode(summary.overall)}</Text>}
+      {summary.overall && (summary.unassessed || !summary.items.some(i => i.disputed || i.status === 'not_discussed')) && <Text as="p">{formatCode(summary.overall)}</Text>}
       {summary.items.length > 0 && <Text size="small" color="color.text.subtle">{t.summaryNote}</Text>}
     </Stack>
   )

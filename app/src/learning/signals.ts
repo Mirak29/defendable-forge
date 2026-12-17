@@ -17,6 +17,7 @@ function combine(prior: Signal | null | undefined, signal: Signal) {
 
 // Count a concept once. A mixed result is inconclusive, not a negative vote.
 export function signalsOf(session: Session): Signal[] {
+  if (session.summary?.unassessed) return []
   const byConcept = new Map<Concept, Signal | null>()
   for (const item of session.summary?.items ?? []) {
     if (item.disputed || item.status === 'not_discussed') continue

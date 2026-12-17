@@ -19,7 +19,7 @@ import { changedFiles } from './diff'
 import { MODELS, TOOLS, questionCount, planMessages, moveMessages, summaryMessages, type ChatMessage } from './prompts'
 import { toolArguments, checkPlan, checkMove, checkSummary } from './llm-output'
 import { vocabularyOf } from './vocabulary'
-import { newSession, applyMove, finish, skipTopic, share, canThink, canSummarize, counted } from './session'
+import { newSession, applyMove, finish, skipTopic, share, canThink, canSummarize, counted, unassessedSummary } from './session'
 import { reserve } from './quota'
 import { panelFor, identity } from './reviewer'
 import { isShared, previewOf } from './badge'
@@ -353,25 +353,46 @@ resolver.define('session:action', safely(async ({ context, payload }) => {
   return { session: view(updated) }
 }))
 
+/** Longer than any resolver may run, so a claim always outlives its attempt. */
+const CLAIM_MS = 60_000
+
+async function completed(where: Where, session: Session, summary: Session['summary']): Promise<Reply> {
+  const { workingUntil: _, ...rest } = session
+  const done: Session = { ...rest, status: 'done', summary, updatedAt: Date.now() }
+  await write(where, session, done)
+  return { session: view(done) }
+}
+
+async function writeSummary(where: Where, reserved: Session) {
+  const pr = await loadContext(where)
+  const discussed = finish(reserved, Date.now())
+  discussed.turns = discussed.turns.filter(t => discussed.plan.some(q => t.questionId === q.id))
+  const raw = await askTool(MODELS.summary, summaryMessages(discussed, pr), TOOLS.summary, 4000)
+  await verifyHead(where, reserved)
+  return completed(where, reserved, checkSummary(raw, discussed.plan, discussed.turns, pr.docs))
+}
+
+// One attempt at a time: a second tab is told to wait, not charged. Only the
+// attempt holding the stored revision can save its result, so a late answer
+// from an expired or reset attempt is dropped. After its attempts the summary
+// is written without AI, so the author always gets their answers back.
 resolver.define(
   'session:summarize',
   safely(async ({ context, payload }) => {
     const where = whereFrom(context)
     const session = await currentSession(where, payload)
     if (session.status !== 'summarizing') return verifiedReply(where, session)
-    if (!canSummarize(session)) throw new Problem('limit')
+    if ((session.workingUntil ?? 0) > Date.now()) return { working: true }
     await verifyHead(where, session)
-    const pr = await loadContext(where)
-    // Counted before the call: a second tab gets a conflict instead of a second summary.
-    const reserved = counted(session)
+    if (!canSummarize(session)) return completed(where, session, unassessedSummary(session))
+    const reserved = { ...session, summaryAttempts: (session.summaryAttempts ?? 0) + 1, workingUntil: Date.now() + CLAIM_MS }
     await write(where, session, reserved)
-    const discussed = finish(reserved, Date.now())
-    discussed.turns = discussed.turns.filter(t => discussed.plan.some(q => t.questionId === q.id))
-    const raw = await askTool(MODELS.summary, summaryMessages(discussed, pr), TOOLS.summary, 4000)
-    await verifyHead(where, session)
-    const done: Session = { ...reserved, status: 'done', summary: checkSummary(raw, discussed.plan, discussed.turns, pr.docs), updatedAt: Date.now() }
-    await write(where, reserved, done)
-    return { session: view(done) }
+    try {
+      return await writeSummary(where, reserved)
+    } catch (error) {
+      await write(where, reserved, { ...reserved, workingUntil: undefined }).catch(() => {})
+      throw error
+    }
   }),
 )
 

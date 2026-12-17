@@ -81,6 +81,8 @@ stub('@forge/api', { asUser: () => ({ requestBitbucket }), assumeTrustedRoute: (
 const plan = [1, 2, 3].map(i => ({ concept: ['timeouts', 'privacy', 'arbitrary'][i-1], hint: 'Trace the awaited call.', topic: 'topic ' + i, file: 'main.ts', line: 1, question: 'Question ' + i + '?' }))
 const items = plan.map((_, i) => ({ questionId: 'q' + (i + 1), status: i === 1 ? 'not_discussed' : 'recheck', note: 'private', excerpt: 'Webhooks must respond within five seconds.', quote: 'made up' }))
 let beforeMove = async () => {}
+/** Runs inside a model call, by tool name: a test can hold the call open or make it fail. */
+export const beforeModel = new Map<string, () => Promise<void>>()
 const results: Record<string, unknown> = {
   plan_questions: { what_if: plan },
   next_move: { decision: 'next', reaction: 'Thanks.', heard: 'It is safe' },
@@ -95,6 +97,7 @@ stub('@forge/llm', {
     const name = tool_choice.function.name
     modelCalls.push(name)
     if (name === 'next_move') await beforeMove()
+    await beforeModel.get(name)?.()
     const tool = { function: { name, arguments: results[name] } }
     return { choices: [{ message: { tool_calls: [tool] } }] }
   },

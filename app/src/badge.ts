@@ -16,7 +16,7 @@ const EARLIER =
  * so a change of wording never discloses more than the author agreed to.
  */
 export const isShared = (session: Session | null | undefined): session is Session =>
-  session?.shared === true && session.badgeVersion === 2
+  session?.shared === true && session.badgeVersion === 2 && !session.summary?.unassessed
 
 const place = ({ file, line }: SummaryItem) => (line === null ? file : `${file}:${line}`)
 
@@ -38,7 +38,7 @@ export function badgeOf(session: Session | null | undefined, headCommit: string 
 
 /** What reviewers would see if the author shared this result now; null until there is a result. */
 export function previewOf(session: Session): BadgePreview | null {
-  if (session.status !== 'done' || !session.summary) return null
+  if (session.status !== 'done' || !session.summary || session.summary.unassessed) return null
   const badge = badgeOf({ ...session, shared: true, badgeVersion: 2 }, session.headCommit)
   return badge.success ? { name: BADGE_NAME, message: badge.message } : null
 }
