@@ -1,9 +1,12 @@
-import type { Session, SummaryItem } from '../types'
+import type { PlanQuestion, Session, SummaryItem } from '../types'
 import { known, type Concept, type Signal } from './taxonomy'
+
+// Helped, hinted or unjudged answers say nothing about what the team knows.
+const unaided = (q: PlanQuestion) => !q.assisted && !q.hinted && !q.unassessed
 
 function eligible(session: Session, item: SummaryItem): Signal | undefined {
   const q = session.plan.find(q => q.id === item.questionId)
-  if (!known(q?.concept) || q.assisted || q.hinted || q.unassessed) return
+  if (!known(q?.concept) || !unaided(q)) return
   const answers = session.turns.filter(t => t.role === 'dev' && t.questionId === q.id)
   if (!answers.length) return
   const outcome = item.status === 'recheck' ? 'open' : answers.length > 1 ? 'clarified' : 'clear'

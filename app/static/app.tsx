@@ -217,11 +217,16 @@ function Talking({ interview, state, session, t, problem, startOver }: AuthorPro
   )
 }
 
+function listeningHelp(t: Copy, state: { manual: boolean; silent: boolean }) {
+  if (state.manual) return t.help.manual(SHORTCUT)
+  return state.silent ? t.help.silent : t.help.listening
+}
+
 /** The line under the answer: what the panel is doing and what the person can do now. */
 function helpText(t: Copy, state: { thinking: boolean; voice: VoiceState; silent: boolean; manual: boolean; typed: boolean; blocked: boolean }) {
   if (state.thinking) return t.help.thinking
   if (!canListen || (state.blocked && state.voice !== 'listening')) return t.help.noVoice(SHORTCUT)
   if (state.voice === 'speaking') return t.help.speaking
-  if (state.voice === 'listening') return state.manual ? t.help.manual(SHORTCUT) : state.silent ? t.help.silent : t.help.listening
+  if (state.voice === 'listening') return listeningHelp(t, state)
   return state.typed ? t.help.typed(SHORTCUT) : t.help.paused
 }

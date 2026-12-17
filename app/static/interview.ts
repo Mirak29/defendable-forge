@@ -223,13 +223,18 @@ export class Interview {
     this.quiet()
     // A refused microphone keeps its notice: the next question is typed too.
     this.set({ voice: this.resting(), busy: 'think', failure: null, mic: this.state.blocked ? this.state.mic : null })
-    // A check already judging exactly these words decides for Continue.
-    if (earlier?.text.trim() === text && earlier.turns === this.cursor().turns && (await earlier.reply).ready) return this.commit(text)
+    if (await this.judged(earlier, text)) return this.commit(text)
     const result = await this.deps.ask('session:think', { text, ...this.cursor(), final: true, explicit: true })
     if (result.problem) return this.fail(result.problem, () => void this.send())
     if (result.ready) return this.commit(text)
     this.set({ busy: '' })
     if (result.session !== undefined) this.adopt(result.session)
+  }
+
+  // A check already judging exactly these words decides for Continue.
+  private async judged(earlier: Interview['judgment'], text: string) {
+    if (earlier?.text.trim() !== text || earlier.turns !== this.cursor().turns) return false
+    return (await earlier.reply).ready === true
   }
 
   async action(action: 'finish' | 'skip') {
