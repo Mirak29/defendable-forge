@@ -102,7 +102,7 @@ export function Intro({ t, canListen, preparing, onStart }: IntroProps) {
         </div>
         <span className="def-label def-duration"><ClockIcon label="" size="small" />{t.duration}</span>
       </div>
-      <p>Explore one question about this change. Get a private summary of what to check before review.</p>
+      <p>Explore a few questions about this change. Stop after the first if you like. Get a private summary of what to check before review.</p>
       <ol className="def-steps">{t.steps.map(step => <li key={step}>{step}</li>)}</ol>
       {!canListen && <Text as="p" color="color.text.subtle">{t.noVoice}</Text>}
       {preparing ? (
