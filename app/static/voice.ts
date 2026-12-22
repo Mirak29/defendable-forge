@@ -51,65 +51,72 @@ export function pickVoice<V extends VoiceLike>(available: V[] = voices as V[]): 
   )
 }
 
-// Chrome stops long utterances and can drop an utterance it no longer
-// references: speak sentence by sentence and keep every utterance here.
-let queue: SpeechSynthesisUtterance[] = []
-let finishReading: (() => void) | undefined
+// Chrome can drop an utterance it no longer references: keep the current one.
+let uttering: SpeechSynthesisUtterance | undefined
+let interrupt: (() => void) | undefined
+
+/** A breath between two sentences, as a person would take. */
+export const SENTENCE_PAUSE_MS = 350
 
 export function splitSentences(text: string): string[] {
   return text.match(/[^.!?…]+[.!?…]*\s*/g)?.map((s) => s.trim()).filter(Boolean) ?? []
 }
 
-/**
- * Reads the text aloud, one sentence after the other. Resolves when every
- * sentence is over, or as soon as speech is stopped.
- */
-export function speak(text: string): Promise<void> {
-  if (!globalThis.speechSynthesis) return Promise.resolve()
-  stopSpeaking()
-  const voice = pickVoice() as SpeechSynthesisVoice | null
-  queue = splitSentences(text).map((sentence) => {
+// Resolves when the sentence is over. A failed sentence never cuts the others.
+const say = (sentence: string, voice: SpeechSynthesisVoice | null) =>
+  new Promise<void>((resolve) => {
     const utterance = new SpeechSynthesisUtterance(sentence)
+    uttering = utterance
     utterance.lang = SPEECH_LANG
     if (voice) utterance.voice = voice
-    return utterance
-  })
-  const mine = queue
-  if (!mine.length) return Promise.resolve()
-  const done = new Promise<void>((resolve) => {
-    finishReading = resolve
-    // One failed sentence never cuts the others: only all of them end the turn.
-    let left = mine.length
-    const over = () => {
-      if (--left === 0) resolve()
+    utterance.onend = () => resolve()
+    utterance.onerror = (event) => {
+      if (event.error === 'interrupted' || event.error === 'canceled') interrupt?.()
+      resolve()
     }
-    mine.forEach((u) => {
-      u.onend = over
-      u.onerror = (event) => (event.error === 'interrupted' || event.error === 'canceled' ? resolve() : over())
-    })
+    speechSynthesis.speak(utterance)
   })
-  // Chrome pauses long speech after about 15 s: nudging it keeps it going.
-  const keepAlive = setInterval(() => {
+
+const breath = () => new Promise<void>((resolve) => setTimeout(resolve, SENTENCE_PAUSE_MS))
+
+// Chrome pauses long speech after about 15 s: nudging it keeps it going.
+const keepSpeaking = () =>
+  setInterval(() => {
     if (!speechSynthesis.speaking) return
     speechSynthesis.pause()
     speechSynthesis.resume()
   }, 10_000)
-  mine.forEach((u) => speechSynthesis.speak(u))
-  return done.finally(() => {
-    clearInterval(keepAlive)
-    if (queue === mine) {
-      queue = []
-      finishReading = undefined
+
+/**
+ * Reads the text aloud, one sentence after the other, with a breath between
+ * them. Resolves when every sentence is over, or as soon as speech is stopped.
+ */
+export async function speak(text: string): Promise<void> {
+  if (!globalThis.speechSynthesis) return
+  stopSpeaking()
+  const voice = pickVoice() as SpeechSynthesisVoice | null
+  let stopped = false
+  const stop = new Promise<void>((resolve) => {
+    interrupt = () => {
+      stopped = true
+      resolve()
     }
   })
+  const nudges = keepSpeaking()
+  for (const [i, sentence] of splitSentences(text).entries()) {
+    if (i) await Promise.race([stop, breath()])
+    if (stopped) break
+    await Promise.race([stop, say(sentence, voice)])
+  }
+  clearInterval(nudges)
 }
 
 export const stopSpeaking = () => {
-  // Some engines cancel silently. Release the outstanding promise and timer.
-  finishReading?.()
-  finishReading = undefined
+  // Some engines cancel silently: release the reading under way ourselves.
+  interrupt?.()
+  interrupt = undefined
+  uttering = undefined
   globalThis.speechSynthesis?.cancel()
-  queue = []
 }
 
 export type Listener = { stop(): void }

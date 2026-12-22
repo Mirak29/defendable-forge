@@ -78,18 +78,42 @@ test('one session listens through the pauses of an answer', async () => {
   assert.equal(Recognizer.instances.at(-1)!.continuous, true)
 })
 
-test('a failed sentence does not cut off the rest of a spoken question', async t => {
+const settle = () => new Promise(resolve => setImmediate(resolve))
+
+test('the voice takes a breath between sentences, and a failed one does not cut off the rest', async t => {
   const sentences: SpeechSynthesisUtterance[] = []
   t.mock.method(speechSynthesis, 'speak', (u: SpeechSynthesisUtterance) => sentences.push(u))
-  const { speak } = await import('../static/voice')
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  const { speak, SENTENCE_PAUSE_MS } = await import('../static/voice')
   let finished = false
-  const speaking = speak('Hello. Why retry?').then(() => { finished = true })
+  const speaking = speak('Got it. Why retry?').then(() => { finished = true })
   sentences[0]!.onerror!({error:'synthesis-failed'} as SpeechSynthesisErrorEvent)
-  await new Promise(resolve => setImmediate(resolve))
+  await settle()
+  t.mock.timers.tick(SENTENCE_PAUSE_MS - 1)
+  await settle()
+  assert.equal(sentences.length, 1)
+  t.mock.timers.tick(1)
+  await settle()
+  assert.equal(sentences.length, 2)
   assert.equal(finished, false)
   sentences[1]!.onend!({} as SpeechSynthesisEvent)
   await speaking
   assert.equal(finished, true)
+})
+
+test('stopping during the breath says nothing more', async t => {
+  const sentences: SpeechSynthesisUtterance[] = []
+  t.mock.method(speechSynthesis, 'speak', (u: SpeechSynthesisUtterance) => sentences.push(u))
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  const { speak, stopSpeaking } = await import('../static/voice')
+  const speaking = speak('Got it. Why retry?')
+  sentences[0]!.onend!({} as SpeechSynthesisEvent)
+  await settle()
+  stopSpeaking()
+  await speaking
+  t.mock.timers.tick(5000)
+  await settle()
+  assert.equal(sentences.length, 1)
 })
 
 test('a long spoken question keeps moving and cancellation stops all further nudges', async t => {
