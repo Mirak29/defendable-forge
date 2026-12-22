@@ -95,7 +95,7 @@ export type Session = {
   /** the pull request's page, to link the summary to the diff */
   prUrl?: string | null
   plan: PlanQuestion[]
-  /** spoken words of the code: they bias the speech recognition and help correct it */
+  /** spoken words of the code: they help the model read misheard answers */
   vocabulary: string[]
   status: 'asking' | 'summarizing' | 'done'
   /** index of the question being asked; plan.length once all are asked */
@@ -140,7 +140,6 @@ export type SessionView = {
   asked: number
   total: number
   summary: Summary | null
-  vocabulary: string[]
   prUrl: string | null
   /** reviewers see the author's badge in the panel */
   shared: boolean

@@ -4,8 +4,8 @@
 const SPEECH_LANG = 'en-US'
 
 // The Web Speech recognition API is not in TypeScript's DOM types yet.
-type RecognitionResult = { isFinal: boolean; 0: { transcript: string } }
-type RecognitionEvent = { resultIndex: number; results: ArrayLike<RecognitionResult> }
+type RecognitionResult = { 0: { transcript: string } }
+type RecognitionEvent = { results: ArrayLike<RecognitionResult> }
 type Recognition = {
   lang: string
   continuous: boolean
@@ -13,33 +13,16 @@ type Recognition = {
   onresult: ((event: RecognitionEvent) => void) | null
   onerror: ((event: { error: string }) => void) | null
   onend: (() => void) | null
-  /** contextual biasing: words to hear more readily (experimental, Chrome) */
-  phrases?: unknown[]
   start(): void
   stop(): void
 }
 type RecognitionClass = new () => Recognition
-type PhraseClass = new (phrase: string, boost: number) => unknown
 const speechWindow = window as unknown as {
   SpeechRecognition?: RecognitionClass
   webkitSpeechRecognition?: RecognitionClass
-  SpeechRecognitionPhrase?: PhraseClass
 }
 const RecognitionImpl = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition
 export const canListen = Boolean(RecognitionImpl)
-
-// Contextual biasing, until the browser says it does not support it.
-const BOOST = 3
-let biasing = Boolean(speechWindow.SpeechRecognitionPhrase)
-function biasTowards(rec: Recognition, terms: string[]) {
-  const Phrase = speechWindow.SpeechRecognitionPhrase
-  if (!biasing || !Phrase || !terms.length) return
-  try {
-    rec.phrases = terms.map((term) => new Phrase(term, BOOST))
-  } catch {
-    biasing = false
-  }
-}
 
 type VoiceLike = Pick<SpeechSynthesisVoice, 'name' | 'lang' | 'localService'>
 
@@ -131,28 +114,9 @@ export const stopSpeaking = () => {
 
 export type Listener = { stop(): void }
 
-/** The words the browser settled on in this event, and those it is still hearing. */
-function readResults(event: RecognitionEvent): { settled: string; interim: string } {
-  let settled = ''
-  let interim = ''
-  for (let i = event.resultIndex; i < event.results.length; i++) {
-    const result = event.results[i]
-    if (!result) continue
-    if (result.isFinal) settled = `${settled} ${result[0].transcript}`.trim()
-    else interim += result[0].transcript
-  }
-  return { settled, interim }
-}
-
-function skipRecognitionError(code: string) {
-  if (code === 'phrases-not-supported') {
-    biasing = false
-    return true
-  }
-  // stop() already ignores our own aborts. An external abort must pause
-  // recognition until the user explicitly chooses to restart it.
-  return code === 'no-speech'
-}
+/** Everything heard since this session began, settled or still being heard. */
+const wordsOf = (event: RecognitionEvent) =>
+  Array.from(event.results, (result) => result[0].transcript).join(' ').replace(/\s+/g, ' ').trim()
 
 function beginRecognition(current: Recognition) {
   try {
@@ -164,48 +128,45 @@ function beginRecognition(current: Recognition) {
 }
 
 /**
- * Listens until stop() is called. The browser recognizes one phrase at a
- * time (its most accurate mode); each time it ends, listening starts again
- * and the phrases add up. onText receives the whole text so far.
+ * Listens until stop() is called. One session hears the whole answer, pauses
+ * included. When the browser ends it anyway, listening starts again after
+ * the words shown so far: Chrome can end a session without settling them.
+ * onText receives the whole text so far.
  */
-export function listen(
-  onText: (text: string) => void,
-  onError: (error: string) => void,
-  vocabulary: string[] = [],
-): Listener {
+export function listen(onText: (text: string) => void, onError: (error: string) => void): Listener {
   if (!RecognitionImpl) throw new Error('This browser cannot recognize speech.')
   const Impl = RecognitionImpl
-  let finished = ''
+  let text = ''
   let active = true
   let rec: Recognition | null = null
 
-  const startPhrase = () => {
+  const startSession = () => {
+    const before = text
     const current = new Impl()
     rec = current
     current.lang = SPEECH_LANG
-    current.continuous = false
+    current.continuous = true
     current.interimResults = true
-    biasTowards(current, vocabulary)
     const live = () => active && rec === current
     current.onresult = (event) => {
       if (!live()) return
-      const { settled, interim } = readResults(event)
-      finished = `${finished} ${settled}`.trim()
-      onText(`${finished} ${interim}`.trim())
+      text = `${before} ${wordsOf(event)}`.trim()
+      onText(text)
     }
     current.onerror = (event) => {
-      if (!live()) return
-      if (skipRecognitionError(event.error)) return
+      // Silence only ends the session. stop() already ignores our own aborts:
+      // any other error waits until the user chooses to restart.
+      if (!live() || event.error === 'no-speech') return
       active = false
       onError(event.error)
     }
     current.onend = () => {
-      if (live()) startPhrase()
+      if (live()) startSession()
     }
     beginRecognition(current)
   }
 
-  startPhrase()
+  startSession()
   return {
     stop() {
       active = false

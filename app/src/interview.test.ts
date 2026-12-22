@@ -12,7 +12,6 @@ const session = (turns: Turns, status: SessionView['status'] = 'asking'): Sessio
   asked: 1,
   total: 4,
   summary: null,
-  vocabulary: [],
   prUrl: null,
   shared: false,
   badge: null,

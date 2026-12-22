@@ -6,6 +6,7 @@ class Recognizer {
   static instances: Recognizer[] = []
   start() { Recognizer.instances.push(this) }
   stop() {}
+  continuous = false
   onerror?: (event: { error: string }) => void
   onresult?: (event: unknown) => void
   onend?: () => void
@@ -37,7 +38,7 @@ test('interim speech is replaced, phrases accumulate, and network errors end the
   const { listen } = await import('../static/voice')
   const heard: string[] = []
   const errors: string[] = []
-  const listener = listen(text => heard.push(text), e => errors.push(e), ['webhook'])
+  const listener = listen(text => heard.push(text), e => errors.push(e))
   const first = Recognizer.instances.at(-1)!
   const phrase = (transcript: string, isFinal = true) => ({ resultIndex: 0, results: [{isFinal,0:{transcript}}] })
   first.onresult!(phrase('A web', false))
@@ -52,6 +53,29 @@ test('interim speech is replaced, phrases accumulate, and network errors end the
   assert.deepEqual(errors, ['network'])
   assert.deepEqual(heard, ['A web','A webhook','A webhook times out'])
   assert.equal(Recognizer.instances.at(-1),second)
+})
+
+// Recorded from Chrome 159: after a pause it can end the session without ever
+// settling the phrase it was showing.
+test('words still being heard are kept when the browser ends without settling them', async () => {
+  const { listen } = await import('../static/voice')
+  const heard: string[] = []
+  const listener = listen(text => heard.push(text), () => assert.fail())
+  const words = (...parts: [string, boolean][]) => ({ results: parts.map(([transcript, isFinal]) => ({ isFinal, 0: { transcript } })) })
+  const first = Recognizer.instances.at(-1)!
+  first.onresult!(words(['the webhook retries', false]))
+  first.onend!()
+  const second = Recognizer.instances.at(-1)!
+  assert.notEqual(second, first)
+  second.onresult!(words(['because the provider', true], [' has a', false], [' deadline', false]))
+  listener.stop()
+  assert.equal(heard.at(-1), 'the webhook retries because the provider has a deadline')
+})
+
+test('one session listens through the pauses of an answer', async () => {
+  const { listen } = await import('../static/voice')
+  listen(() => {}, () => {}).stop()
+  assert.equal(Recognizer.instances.at(-1)!.continuous, true)
 })
 
 test('a failed sentence does not cut off the rest of a spoken question', async t => {

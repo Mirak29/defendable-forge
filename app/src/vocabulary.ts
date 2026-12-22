@@ -1,7 +1,6 @@
 // The technical words of a pull request, as a developer says them out loud:
 // "withRetry" is said "with retry", "processedEvents" "processed events".
-// They help the speech recognition hear the right words, and help Claude
-// correct the transcript.
+// They help Claude read an answer the speech recognition misheard.
 
 export const MAX_TERMS = 40
 

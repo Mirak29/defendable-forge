@@ -111,7 +111,6 @@ function view(session: Session | undefined | null): SessionView | null {
     asked: Math.min(session.current + 1, session.plan.length),
     total: session.plan.length,
     summary: withReferences(session),
-    vocabulary: session.vocabulary ?? [],
     prUrl: session.prUrl ?? null,
     shared: isShared(session),
     badge: previewOf(session),

@@ -367,7 +367,6 @@ export class Interview {
     this.listener = this.deps.listen(
       (text) => { if (run === this.speechRun) this.hear(joinAnswer(before, text)) },
       (code) => { if (run === this.speechRun) this.lose(code) },
-      current.vocabulary,
     )
     this.timer = setInterval(() => this.checkPause(), CHECK_EVERY_MS)
     this.set({ voice: 'listening' })

@@ -64,6 +64,15 @@ test('the plan request shows the existing code linked to the change and asks for
   assert.doesNotMatch(system, /\{count\}/)
 })
 
+test('a misheard word is read as code, in the conversation and in the summary', () => {
+  const plan: [PlanQuestion] = [{ id: 'q1', topic: 'Retries', file: 'w.ts', line: 1, question: 'Why retry?' }]
+  const session = newSession({ id: 's', accountId: 'x', repoUuid: 'r', prId: 1, plan, vocabulary: ['webhook', 'retries'], now: 0 })
+  for (const messages of [moveMessages(session, context, 'the weather tries'), summaryMessages(session, context)]) {
+    assert.match(contentOf(messages, 0), /speech recognition/)
+    assert.match(contentOf(messages, 1), /# Words of the code \(what they may be saying\)\nwebhook, retries\n/)
+  }
+})
+
 test('a bigger change gets more questions, from 1 to 8', () => {
   const added = (n: number) => 'diff --git a/w.ts b/w.ts\n+++ b/w.ts\n@@ -0,0 +1 @@\n' + '+x\n'.repeat(n)
   assert.equal(questionCount(added(1)), 1)
