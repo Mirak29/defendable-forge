@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Interview } from '../static/interview'
 import { handlers, db, modelCalls } from '../dev/fixture'
-import { DAILY } from './quota'
+import { DAILY, allowance } from './quota'
 
 const sessionRow = (id = 7) => `session:author:repo:${id}`
 
@@ -131,4 +131,24 @@ test('sample answers are limited per account per day', async () => {
   modelCalls.length = 0
   assert.deepEqual(await sample(), { problem: 'limit' })
   assert.deepEqual(modelCalls, [])
+})
+
+test('whoever runs the app sets the daily limits, and a wrong value keeps the defaults', async () => {
+  fresh()
+  const set = (value: string) => { process.env.DEFENDABLE_DAILY_REFLECTIONS = value }
+  try {
+    set('1, 200')
+    assert.deepEqual(allowance('start'), { account: 1, installation: 200 })
+    assert.deepEqual(allowance('sample'), DAILY.sample)
+    await client(1).start(true)
+    const second = client(2)
+    await second.start(true)
+    assert.equal(second.state.failure?.code, 'limit')
+    for (const wrong of ['', '20', '20,', '-1,50', 'none', '1.5,50', '5,50,500']) {
+      set(wrong)
+      assert.deepEqual(allowance('start'), DAILY.start, wrong)
+    }
+  } finally {
+    delete process.env.DEFENDABLE_DAILY_REFLECTIONS
+  }
 })

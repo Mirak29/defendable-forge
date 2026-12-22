@@ -30,9 +30,21 @@ On someone else's pull request you only see the badge its author chose to share.
 - **How long it is kept:** unfinished reflections, 30 days; summaries and badges, 90 days after the last change. The stored diff is deleted when you finish.
 - **Team trends** hold topics and outcomes under a pseudonym: no code, answers, names or links. A topic appears after at least 5 people and 12 discussions. There are no personal scores.
 
-## AI limits
+## AI costs and limits
 
-Each account can start 5 reflections and get 10 sample answers per UTC day, within 50 and 100 per installation. A reflection already started can always finish. If the AI fails while writing the summary, you still get your own answers, topic by topic.
+Forge bills AI calls to whoever deploys the app, so Defendable has daily limits. The defaults are the budget **we** chose for our own deployment. If you deploy your own, set yours:
+
+| Forge variable | Default | Meaning |
+| --- | --- | --- |
+| `DEFENDABLE_DAILY_REFLECTIONS` | `5,50` | Reflections started per day: per person, per workspace |
+| `DEFENDABLE_DAILY_SAMPLES` | `10,100` | AI answers on the sample per day: per person, per workspace |
+
+```sh
+forge variables set -e production DEFENDABLE_DAILY_REFLECTIONS 20,500
+forge deploy -e production
+```
+
+Days are counted in UTC. A reflection already started can always finish. If the AI fails while writing the summary, you still get your own answers, topic by topic.
 
 ## Development
 
@@ -48,7 +60,7 @@ forge deploy -e development
 
 `node --import tsx dev/browser.ts` runs the panels locally on simulated data, at http://127.0.0.1:5197/?pr=7. No account or AI credit is needed.
 
-Optional Forge environment variables (repositories are identified by UUID):
+Other optional Forge variables (repositories are identified by UUID):
 
 | Variable | Meaning |
 | --- | --- |
