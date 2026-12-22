@@ -31,11 +31,33 @@ export const isCompound = (question: string) => (question.match(/\?/g) ?? []).le
 /** The questions of the plan in the order asked: the opener, then each kind in turn. */
 const classification = (value: unknown) => known(value) ? { concept: value } : {}
 
-function inTurns(plan: Raw): { kind: QuestionKind; q: Raw }[] {
-  const lists = (['around', 'choice', 'what_if'] as const).map((kind) => list(plan[kind]).map((q) => ({ kind, q })))
+// The model can write a nested object or list as JSON text.
+function unwrapped(value: unknown): unknown {
+  if (typeof value !== 'string') return value
+  try {
+    return JSON.parse(value)
+  } catch {
+    return undefined
+  }
+}
+
+type Asked = { kind: QuestionKind; q: Raw }
+
+function inTurns(plan: Raw): Asked[] {
+  const lists = (['around', 'choice', 'what_if'] as const).map((kind) => list(unwrapped(plan[kind])).map((q) => ({ kind, q })))
   const turns = Array.from({ length: Math.max(0, ...lists.map((l) => l.length)) }, (_, i) => lists.flatMap((l) => l[i] ?? []))
-  const opener = plan.opener ? [{ kind: 'opener' as const, q: record(plan.opener) }] : []
+  const opener = plan.opener ? [{ kind: 'opener' as const, q: record(unwrapped(plan.opener)) }] : []
   return [...opener, ...turns.flat()]
+}
+
+// The questions placed on a changed file. A small change may only matter in
+// another file: if every question points there, they are asked from the change.
+function placed(asked: Asked[], files: ChangedFile[]): Asked[] {
+  const changed = new Set(files.map((f) => f.file))
+  const onDiff = asked.filter(({ q }) => typeof q.file === 'string' && changed.has(q.file))
+  if (onDiff.length || !files[0]) return onDiff
+  const { file } = files[0]
+  return asked.map(({ kind, q }) => ({ kind, q: { ...q, file, line: null } }))
 }
 
 /**
@@ -44,7 +66,7 @@ function inTurns(plan: Raw): { kind: QuestionKind; q: Raw }[] {
  */
 export function checkPlan(raw: unknown, files: ChangedFile[]): [PlanQuestion, ...PlanQuestion[]] {
   const byFile = new Map(files.map((f) => [f.file, new Set(f.lines)]))
-  const onDiff = inTurns(record(raw)).filter(({ q }) => text(q.question) && typeof q.file === 'string' && byFile.has(q.file))
+  const onDiff = placed(inTurns(record(raw)).filter(({ q }) => text(q.question)), files)
   const single = onDiff.filter(({ q }) => !isCompound(text(q.question)))
   const kept: PlanQuestion[] = (single.length >= MIN_QUESTIONS ? single : onDiff)
     .slice(0, MAX_QUESTIONS)
