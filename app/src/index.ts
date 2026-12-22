@@ -17,7 +17,7 @@ import { kvs } from '@forge/kvs'
 import { requireReadable, gatherContext, type Get } from './pr-context'
 import { changedFiles } from './diff'
 import { MODELS, TOOLS, questionCount, planMessages, moveMessages, summaryMessages, type ChatMessage } from './prompts'
-import { toolArguments, checkPlan, checkMove, checkSummary } from './llm-output'
+import { toolArguments, UnreadableReply, checkPlan, checkMove, checkSummary } from './llm-output'
 import { vocabularyOf } from './vocabulary'
 import { newSession, applyMove, finish, skipTopic, share, canThink, canSummarize, counted, unassessedSummary } from './session'
 import { reserve } from './quota'
@@ -126,7 +126,8 @@ const safely =
       return await fn(req)
     } catch (error) {
       if (error instanceof Problem) return { problem: error.code }
-      console.error('resolver failed', error instanceof Error ? error.name : 'unknown')
+      const reason = error instanceof UnreadableReply ? error.message : error instanceof Error ? error.name : 'unknown'
+      console.error('resolver failed', reason)
       return { problem: 'unexpected' }
     }
   }

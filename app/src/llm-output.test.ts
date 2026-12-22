@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { toolArguments, checkPlan, checkMove, checkSummary, isCompound } from './llm-output'
+import { toolArguments, UnreadableReply, checkPlan, checkMove, checkSummary, isCompound } from './llm-output'
 
 const files = [{ file: 'src/payments/webhook.ts', lines: [9, 20, 21] }]
 
@@ -31,6 +31,20 @@ test('a plan keeps 1 to 8 questions on changed files, with their own ids', () =>
 test('the only question of a small change is asked even when it points outside the diff', () => {
   const [first, ...rest] = checkPlan({ opener: { topic: 'Angles', file: 'src/angle.ts', line: 44, question: 'What changes for right angles?' } }, files)
   assert.deepEqual([first.question, first.file, first.line, rest.length], ['What changes for right angles?', 'src/payments/webhook.ts', null, 0])
+})
+
+test('a refused reply is described by its shape, never by its words', () => {
+  const secret = 'the private words'
+  const refused = (run: () => unknown) => {
+    try { run() } catch (error) { return error }
+  }
+  const plan = refused(() => checkPlan({ opener: { topic: secret, question: '' }, what_if: [], [secret]: 1 }, files))
+  assert.ok(plan instanceof UnreadableReply)
+  assert.match(plan.message, /at least 1 .*\{opener:\{topic:text\(17\),question:text\(0\)\},what_if:\[0\],\?:number\}/)
+  const call = refused(() => toolArguments({ choices: [{ finish_reason: 'stop', message: { content: secret } }] }, 'plan_questions'))
+  assert.ok(call instanceof UnreadableReply)
+  assert.match(call.message, /plan_questions .*content:text\(17\)/)
+  assert.ok(!plan.message.includes(secret) && !call.message.includes(secret))
 })
 
 test('questions written as JSON text are read', () => {

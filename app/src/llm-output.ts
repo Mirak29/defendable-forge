@@ -13,11 +13,31 @@ const record = (value: unknown): Raw => (value && typeof value === 'object' ? (v
 const list = (value: unknown): Raw[] => (Array.isArray(value) ? value.map(record) : [])
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '')
 
+// The structure of a reply: field names, types and lengths. It goes to the
+// logs, so it never holds a word the model wrote.
+function shape(value: unknown, depth = 0): string {
+  if (typeof value === 'string') return `text(${value.length})`
+  if (value === null || typeof value !== 'object') return value === null ? 'null' : typeof value
+  if (depth >= 5) return '…'
+  const inner = (v: unknown) => shape(v, depth + 1)
+  if (Array.isArray(value)) return `[${[value.length, ...value.slice(0, 1).map(inner)].join(' ')}]`
+  return `{${Object.entries(value).slice(0, 12).map(([key, v]) => `${fieldName(key)}:${inner(v)}`)}}`
+}
+
+const fieldName = (key: string) => (/^\w{1,24}$/.test(key) ? key : '?')
+
+/** A model reply we cannot use. Its message is safe to log. */
+export class UnreadableReply extends Error {
+  constructor(problem: string, reply: unknown) {
+    super(`${problem} ${shape(reply)}`)
+  }
+}
+
 /** The arguments of the named tool call, whether sent as an object or JSON. */
 export function toolArguments(response: unknown, name: string): Raw {
   const message = record(list(record(response).choices)[0]?.message)
   const call = list(message.tool_calls).find((c) => record(c.function).name === name)
-  if (!call) throw new Error(`the model did not call ${name}`)
+  if (!call) throw new UnreadableReply(`the model did not call ${name}`, response)
   const args = record(call.function).arguments
   return typeof args === 'string' ? record(JSON.parse(args)) : record(args)
 }
@@ -77,7 +97,7 @@ export function checkPlan(raw: unknown, files: ChangedFile[]): [PlanQuestion, ..
     })
   const [first, ...rest] = kept
   if (!first || kept.length < MIN_QUESTIONS) {
-    throw new Error(`the plan needs at least 1 questions on changed files, got ${kept.length}`)
+    throw new UnreadableReply('the plan needs at least 1 question', raw)
   }
   return [first, ...rest]
 }
