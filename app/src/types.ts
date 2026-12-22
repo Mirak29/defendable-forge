@@ -21,7 +21,7 @@ export type PrContext = {
 }
 
 /**
- * What a question is about (see docs/QUESTIONS.md): the opener on what the
+ * What a question is about: the opener on what the
  * change is for, the code around it, a choice to defend, what happens when.
  */
 export type QuestionKind = 'opener' | 'around' | 'choice' | 'what_if'

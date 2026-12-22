@@ -4,8 +4,6 @@
 
 - **Judges:** [install and test Defendable](app/JUDGING.md)
 - **What it does and how to use it:** [app/README.md](app/README.md)
-- **Admin and data handling:** [app/ADMIN.md](app/ADMIN.md)
-- **Design decisions:** [docs/DESIGN.md](docs/DESIGN.md) · **How questions are chosen:** [docs/QUESTIONS.md](docs/QUESTIONS.md)
 
 ## Layout
 

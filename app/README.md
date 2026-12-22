@@ -45,7 +45,17 @@ For a new development workspace, use the actual Bitbucket workspace URL in place
 forge install --non-interactive --site https://bitbucket.org/WORKSPACE --product bitbucket --environment development
 ```
 
-The manifest requests pull request read access, repository read access and Forge app storage. Bitbucket reads run as the signed-in user. Forge KVS stores the session and context per account, repository and PR. Unfinished reflections and PR context expire 30 days after starting. Completing a reflection discards the stored diff and repository context. A summary and its badge expire 90 days after the last saved change. Viewing them does not extend that period. Feedback stays in the private summary. Contributing to repository trends is optional and separate from badge sharing. Confluence and Jira are optional destinations. See [pilot setup](ADMIN.md) for configuration, limits and verification. When browser storage is available, an unsent draft is scoped to the tab, session and turn. Sending or resetting clears that draft in the active tab.
+The manifest requests pull request read access, repository read access and Forge app storage. Bitbucket reads run as the signed-in user. Forge KVS stores the session and context per account, repository and PR. Unfinished reflections and PR context expire 30 days after starting. Completing a reflection discards the stored diff and repository context. A summary and its badge expire 90 days after the last saved change. Viewing them does not extend that period. Feedback stays in the private summary. Contributing to repository trends is optional and separate from badge sharing. Confluence and Jira are optional destinations. When browser storage is available, an unsent draft is scoped to the tab, session and turn. Sending or resetting clears that draft in the active tab.
+
+## Optional settings
+
+None is required. They are Forge environment variables, shared by every installation of that environment; redeploy after a change. Identify repositories by UUID, without braces.
+
+| Variable | Meaning |
+| --- | --- |
+| `DEFENDABLE_RETENTION_DAYS` | How long new team contributions live: 30, 60 or 90 days (default 90). |
+| `DEFENDABLE_GROUP` | A comma-separated group of 2 to 5 repositories of one workspace that share a team view. Each reader needs access to all of them. |
+| `DEFENDABLE_RESOURCES` | A JSON object, keyed by repository, of the Confluence and Jira links offered with a draft. |
 
 ## AI usage limits
 

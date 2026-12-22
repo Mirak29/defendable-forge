@@ -22,7 +22,7 @@ const DATA_RULE =
 const HEARD_RULE =
   'Their words may come from speech recognition. When a word makes no sense, read it as the word of the code that sounds like it. A misheard word is never a mistake, and never worth a follow-up or a remark.'
 
-// What tech leads ask of an author (see docs/QUESTIONS.md): explain how the
+// What tech leads ask of an author: explain how the
 // change meets the code around it, defend the choices made, and know its
 // failure paths. Not an exam: few questions, one idea each, a kind tone.
 export const PLANNER = `You help a developer keep understanding the codebase they change. Before their pull request is merged, they explain it out loud in a short spoken conversation, as with a curious teammate, not an exam. Help them discover consequences they may have missed. Stay curious and supportive.

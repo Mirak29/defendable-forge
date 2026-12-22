@@ -1,5 +1,5 @@
 // What the panel shows, state by state, as pure components built from the
-// Atlassian Design System (see docs/DESIGN.md). The panel sits under its
+// Atlassian Design System. The panel sits under its
 // "Defendable" heading in the pull request overview: content starts flush
 // left, like the "Description" text above it, with no frame of its own.
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react'
