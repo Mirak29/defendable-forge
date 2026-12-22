@@ -26,9 +26,10 @@ On someone else's pull request you only see the badge its author chose to share.
 
 - **Private by default.** Reviewers never see answers, quotes or notes. A shared badge lists the topics explored, for the current commit only, and can be withdrawn.
 - **What the AI reads:** the diff (first 60,000 characters), the repository's guidance, and up to six linked JS/TS files, within 24 reads for that search. It never scans the whole repository.
-- **Where it goes:** Forge AI and Forge storage. Spoken answers go through the browser's own speech service.
-- **How long it is kept:** unfinished reflections, 30 days; summaries and badges, 90 days after the last change. The stored diff is deleted when you finish.
+- **What is stored:** your Atlassian account ID with your answers and your summary, in Forge storage, which Atlassian hosts. The text goes to Forge AI; spoken answers go through the browser's own speech service. Nothing is sent to a server of ours.
+- **How long it is kept:** unfinished reflections, 30 days; summaries and badges, 90 days after the last change. The stored diff is deleted when you finish. **Start a new reflection** deletes the current one, with its badge and team contribution, at any time.
 - **Team trends** hold topics and outcomes under a pseudonym: no code, answers, names or links. A topic appears after at least 5 people and 12 discussions. There are no personal scores.
+- **Questions or requests about your data:** [open an issue](https://github.com/Mirak29/defendable-forge/issues), without personal details.
 
 ## AI costs and limits
 
