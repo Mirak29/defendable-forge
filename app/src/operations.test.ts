@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Interview } from '../static/interview'
-import { handlers, db, modelCalls, beforeModel, setHead } from '../dev/fixture'
+import { handlers, db, results, modelCalls, beforeModel, setHead, setAddedLines } from '../dev/fixture'
 import { DAILY } from './quota'
 import type { Session } from './types'
 
@@ -195,6 +195,40 @@ test('a reflection returned for a pushed change keeps its outdated state', async
   } finally {
     setHead('abcdef01')
   }
+})
+
+// What the model sent for a one-line change in Bitbucket (12-22): a word in
+// place of the opener, and empty lists.
+const NO_QUESTION = { opener: 'opener', around: [], choice: [], what_if: [] }
+
+async function startedWithout(questions: unknown, lines: number) {
+  fresh()
+  const usual = results.plan_questions
+  results.plan_questions = questions
+  setAddedLines(lines)
+  try {
+    const panel = client()
+    await panel.start(true)
+    return panel.state
+  } finally {
+    results.plan_questions = usual
+    setAddedLines(31)
+  }
+}
+
+test('a one-line change is asked its single question directly', async () => {
+  const { session, failure } = await startedWithout(NO_QUESTION, 1)
+  assert.equal(failure, null)
+  assert.deepEqual([session?.total, session?.turns[0]?.text], [1, 'Question 1?'])
+  assert.deepEqual(modelCalls, ['ask_question'])
+})
+
+test('a plan without any question falls back to a single one', async () => {
+  const { session, failure } = await startedWithout(NO_QUESTION, 31)
+  assert.equal(failure, null)
+  assert.deepEqual([session?.total, session?.turns[0]?.text], [1, 'Question 1?'])
+  assert.deepEqual(modelCalls, ['plan_questions', 'ask_question'])
+  assert.deepEqual(starts(), [1, 1])
 })
 
 test('two first starts at once plan once, charge once, and both tabs get the reflection', async () => {

@@ -25,7 +25,7 @@ import { panelFor, identity } from './reviewer'
 import { isShared, previewOf } from './badge'
 import { field } from './field'
 import { sessionKey, contextKey, live, retentionOptions } from './store'
-import { MAX_ANSWER_CHARS, Problem, type PrContext, type Reply, type Session, type SessionView, type Where } from './types'
+import { MAX_ANSWER_CHARS, Problem, type ChangedFile, type PrContext, type Reply, type Session, type SessionView, type Where } from './types'
 
 
 type Payload = Record<string, unknown> | undefined
@@ -248,13 +248,26 @@ async function readableChange(where: Where, head: string | null) {
 
 // Only the plan is cached, so a retried start does not pay twice. Never copy
 // the diff or a personal answer into it.
+async function questionsFor(pr: PrContext, files: ChangedFile[]) {
+  const count = questionCount(pr.diff)
+  if (count > 1) {
+    try {
+      const plan = checkPlan(await askTool(MODELS.plan, planMessages(pr), TOOLS.plan, 4000), files)
+      plan.splice(count)
+      return plan
+    } catch (error) {
+      if (!(error instanceof UnreadableReply)) throw error
+      console.warn('defendable.plan', error.message)
+    }
+  }
+  return checkPlan({ opener: await askTool(MODELS.plan, planMessages(pr), TOOLS.question, 1000) }, files)
+}
+
 async function planFor(where: Where, { pr, files, head }: Awaited<ReturnType<typeof readableChange>>) {
   const key = 'plan:' + sessionKey(where)
   const cached = await kvs.get<{ head: string; plan: ReturnType<typeof checkPlan> }>(key)
   if (cached?.head === head) return cached.plan
-  const raw = await askTool(MODELS.plan, planMessages(pr), TOOLS.plan, 4000)
-  const plan = checkPlan(raw, files)
-  plan.splice(questionCount(pr.diff))
+  const plan = await questionsFor(pr, files)
   await kvs.set(key, { head, plan }, { ttl: { value: 1, unit: 'HOURS' } })
   return plan
 }

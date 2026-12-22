@@ -26,8 +26,6 @@ test('a plan keeps 1 to 8 questions on changed files, with their own ids', () =>
   assert.throws(() => checkPlan({}, files), /at least 1/)
 })
 
-// Seen in Bitbucket on a one-line change: its only question was thrown away
-// and the reflection could not start.
 test('the only question of a small change is asked even when it points outside the diff', () => {
   const [first, ...rest] = checkPlan({ opener: { topic: 'Angles', file: 'src/angle.ts', line: 44, question: 'What changes for right angles?' } }, files)
   assert.deepEqual([first.question, first.file, first.line, rest.length], ['What changes for right angles?', 'src/payments/webhook.ts', null, 0])
@@ -45,12 +43,6 @@ test('a refused reply is described by its shape, never by its words', () => {
   assert.ok(call instanceof UnreadableReply)
   assert.match(call.message, /plan_questions .*content:text\(17\)/)
   assert.ok(!plan.message.includes(secret) && !call.message.includes(secret))
-})
-
-test('questions written as JSON text are read', () => {
-  const q = (question: string) => ({ topic: 't', file: 'src/payments/webhook.ts', line: 20, question })
-  const plan = checkPlan({ opener: JSON.stringify(q('A?')), what_if: JSON.stringify([q('B?')]), choice: 'none' }, files)
-  assert.deepEqual(plan.map((p) => p.question), ['A?', 'B?'])
 })
 
 test('a question on a file outside the diff is dropped, a wrong line is cleared', () => {

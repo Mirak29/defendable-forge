@@ -62,6 +62,7 @@ function query() {
 stub('@forge/kvs', { WhereConditions: { beginsWith: (v: string) => v }, kvs: { ...store, query, getSecret: store.get, setSecret: store.set } })
 export const deniedPRs = new Set<number>()
 let head = 'abcdef01'
+let addedLines = 31
 function denied(path: string) {
   const id = path.match(/\/pullrequests\/(\d+)/)?.[1]
   return id !== undefined && deniedPRs.has(Number(id))
@@ -73,7 +74,7 @@ const requestBitbucket = async (path: string) => {
   const team = path.match(/\/repositories\/ws\/team\/pullrequests\/(\d+)/)
   const account_id = team ? 'member-' + Number(team[1])%6 : 'author'
   const pr = { author: { account_id }, source: { commit: { hash: head } } }
-  const text = path.endsWith('/README.md') ? 'Webhooks must respond within five seconds.' : path.endsWith('/diff') ? '+++ b/main.ts\n@@ -1 +1 @@\n+run()\n' + '+step()\n'.repeat(30) : JSON.stringify(pr)
+  const text = path.endsWith('/README.md') ? 'Webhooks must respond within five seconds.' : path.endsWith('/diff') ? '+++ b/main.ts\n@@ -1 +1 @@\n+run()\n' + '+step()\n'.repeat(addedLines - 1) : JSON.stringify(pr)
   return { status: path.endsWith('/denied') ? 403 : 200, text: async () => text }
 }
 stub('@forge/api', { asUser: () => ({ requestBitbucket }), assumeTrustedRoute: (path: string) => path })
@@ -85,6 +86,7 @@ let beforeMove = async () => {}
 export const beforeModel = new Map<string, () => Promise<void>>()
 const results: Record<string, unknown> = {
   plan_questions: { what_if: plan },
+  ask_question: plan[0],
   next_move: { decision: 'next', reaction: 'Thanks.', heard: 'It is safe' },
   write_summary: { overall: 'private', items },
 }
@@ -106,6 +108,7 @@ load('../src/index.ts')
 
 export { handlers, db, results }
 export function setHead(value: string) { head = value }
+export function setAddedLines(count: number) { addedLines = count }
 export function setBeforeMove(value: typeof beforeMove) { beforeMove = value }
 
 export function fixtureContext(params: URLSearchParams, name: string) {

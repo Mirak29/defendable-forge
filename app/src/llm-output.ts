@@ -51,22 +51,12 @@ export const isCompound = (question: string) => (question.match(/\?/g) ?? []).le
 /** The questions of the plan in the order asked: the opener, then each kind in turn. */
 const classification = (value: unknown) => known(value) ? { concept: value } : {}
 
-// The model can write a nested object or list as JSON text.
-function unwrapped(value: unknown): unknown {
-  if (typeof value !== 'string') return value
-  try {
-    return JSON.parse(value)
-  } catch {
-    return undefined
-  }
-}
-
 type Asked = { kind: QuestionKind; q: Raw }
 
 function inTurns(plan: Raw): Asked[] {
-  const lists = (['around', 'choice', 'what_if'] as const).map((kind) => list(unwrapped(plan[kind])).map((q) => ({ kind, q })))
+  const lists = (['around', 'choice', 'what_if'] as const).map((kind) => list(plan[kind]).map((q) => ({ kind, q })))
   const turns = Array.from({ length: Math.max(0, ...lists.map((l) => l.length)) }, (_, i) => lists.flatMap((l) => l[i] ?? []))
-  const opener = plan.opener ? [{ kind: 'opener' as const, q: record(unwrapped(plan.opener)) }] : []
+  const opener = plan.opener ? [{ kind: 'opener' as const, q: record(plan.opener) }] : []
   return [...opener, ...turns.flat()]
 }
 

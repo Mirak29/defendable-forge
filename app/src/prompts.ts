@@ -119,6 +119,16 @@ const QUESTION = {
 const kindList = (minItems: number, description: string) => ({ type: 'array', minItems, items: QUESTION, description })
 
 export const TOOLS = {
+  // One question gets its own flat form. Asked through the lists below, the
+  // model filled in the form without writing a question (seen in Bitbucket).
+  question: {
+    type: 'function',
+    function: {
+      name: 'ask_question',
+      description: 'The single question of the conversation: the most useful one about this change.',
+      parameters: QUESTION,
+    },
+  },
   plan: {
     type: 'function',
     function: {
